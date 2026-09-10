@@ -4,12 +4,13 @@ import matplotlib.pyplot as plt
 from bs4 import BeautifulSoup
 import requests
 import scipy.stats as stats
-from lmfit import minimize, Parameters, Parameter, report_fit
+from lmfit import minimize, Parameters, report_fit
 from statsmodels.tsa.seasonal import seasonal_decompose
 import os.path
 from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.tsa.stattools import adfuller
 from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
+from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error, mean_squared_error
 
 TITLE = "Price indices - Consumer price indices in Ukraine"
 URL_NAME = "https://unstats.un.org/unsd/mbs/app/DataView.aspx?sid=5001&cid=804&yearfrom=2000&yearto=2026&p=M"
@@ -248,8 +249,10 @@ def lsm(df, col_name):
 
     return
 
-#TODO fix this function, the dates are ruining everything
-def arima_forecast(col, col_name):
+
+def arima_forecast(df, col_name):
+    col = df[col_name].copy()
+
     def arima_params(col):
         plot_acf(col)
         plot_pacf(col)
@@ -257,52 +260,86 @@ def arima_forecast(col, col_name):
         return
 
     def check_stationarity(col):
-        result = adfuller(col.values)
+        rolmean = col.rolling(window=12).mean()
+        rolstd = col.rolling(window=12).std()
 
-        print('ADF Statistic: %f' % result[0])
-        print('p-value: %f' % result[1])
-        print('Critical Values:')
+        fig = plt.figure(figsize=(12, 8))
+        orig = plt.plot(col, color='blue', label='Original')
+        mean = plt.plot(rolmean, color='red', linestyle='--', label='Rolling Mean')
+        std = plt.plot(rolstd, color='black', linestyle='--', label='Rolling Std')
+        plt.legend(loc='best')
+        plt.title('Rolling Mean & Standard Deviation')
+        plt.grid(alpha=0.5)
+        plt.show()
+
+        result = adfuller(col, result_object=False)
+        output = pd.Series(result[0:4],
+                             index=['ADF_Statistic', 'p_value', 'Lags_Used', 'Observations'])
         for key, value in result[4].items():
-            print('\t%s: %.3f' % (key, value))
+            output['Critical_Value_(%s)'%key] = value
+        print(output)
 
-        if (result[1] <= 0.05) & (result[4]['5%'] > result[0]):
+        if (output['p_value'] <= 0.05) & (output['Critical_Value_(5%)'] > output['ADF_Statistic']):
             print("Stationary\n")
+            print(LINES)
             return True
         else:
             print("Non-stationary\n")
+            print(LINES)
             return False
 
     is_stat = check_stationarity(col)
     arima_params(col)
-    if not is_stat:
-        col = col.diff().fillna(0)
-        is_stat = check_stationarity(col)
-        show_plot(col, col_name+' differentiation')
-        show_hist(col.to_list(), col_name)
-        arima_params(col)
+    choose_is_stat = 'n'
+    col_diff = col.copy()
+    while choose_is_stat == 'n':
+        choose_is_stat = input("Is time series stationary? [y/n] ")
+        print(LINES)
+        if choose_is_stat != 'y' and choose_is_stat != 'n':
+            continue
+        elif choose_is_stat == 'y':
+            break
+        col_diff = col_diff.diff().fillna(0)
+        is_stat = check_stationarity(col_diff)
+        show_plot(col_diff, col_name + ' differentiation')
+        show_hist(col_diff.to_list(), col_name)
+        arima_params(col_diff)
 
-    #p, d, q = int(input("p = ")), int(input("d = ")), int(input("q = "))
-    p, d, q = 1, 1, 1
+    print('ARIMA model settings')
+
+    p, d, q = int(input("p = ")), int(input("d = ")), int(input("q = "))
     n = int(len(col) * 0.8)
 
-    col.index = pd.to_datetime(col.index)
-    col = col.asfreq('ME')
-
+    col = col.asfreq('MS')
     train, test = col[:n], col[n:]
 
     model = ARIMA(train, order=(p,d,q))
     model_fit = model.fit()
+    print(model_fit.summary())
 
-    pred = model_fit.predict(start='2026-01-01', end='2027-01-01')
+    forecast = model_fit.forecast(len(test))
 
     plt.figure(figsize=(15, 6))
-    plt.plot(col, label='Original data')
-    plt.plot(pred, color='red', label='Forecasted data')
-    plt.title(f'ARIMA forecast {col_name}')
+    plt.plot(df['Value'], label='Original data')
+    plt.plot(forecast, color='red', label='Forecasted data')
+    plt.title(f'ARIMA forecast {col_name} (p={p}, d={d}, q={q})')
     plt.ylabel(col_name)
     plt.grid(True)
     plt.legend()
     plt.show()
+
+    print(LINES)
+
+    print('ARIMA model evaluation')
+    mae = mean_absolute_error(test, forecast)
+    mape = mean_absolute_percentage_error(test, forecast)
+    rmse = np.sqrt(mean_squared_error(test, forecast))
+
+    print(f'MAE: {mae}')
+    print(f'MAPE: {mape}')
+    print(f'RMSE: {rmse}')
+
+    print(LINES)
 
     return
 
@@ -326,9 +363,9 @@ if __name__ == '__main__':
     show_plot(data.df[col_name], col_name)
     show_hist(data.df[col_name], col_name)
 
-    #decompose_ts(data.df[col_name])
-    #kendall_tau(data.df, col_name)
-    #lsm(data.df, col_name)
-    arima_forecast(data.df[col_name], col_name)
+    decompose_ts(data.df[col_name])
+    kendall_tau(data.df, col_name)
+    lsm(data.df, col_name)
+    arima_forecast(data.df, col_name)
 
     pass
