@@ -156,7 +156,7 @@ def get_dataframe():
 
     print(LINES)
 
-    df.to_csv('cleaned_'+FILENAME, encoding='utf-8', index=False)
+    df.to_csv('cleaned_'+FILENAME, encoding='utf-8', index=True)
 
     return df
 
@@ -237,6 +237,7 @@ def lsm(df, col_name):
 
     # write error report
     report_fit(result.params)
+    print(LINES)
 
     # plot results
     plt.plot(df[col_name], 'b', label='Original data')
