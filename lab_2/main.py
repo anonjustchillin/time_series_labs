@@ -76,11 +76,15 @@ class my_data:
         var_col = round(np.var(col), 4)
         std_col = round(np.std(col), 4)
 
+        quartiles = self.df[col_name].quantile([0.25, 0.75])
+        iqr = round(quartiles[0.75]-quartiles[0.25], 4)
+
         print(f'Length = {len(col)}')
         print(f'Mean = {mean_col}')
         print(f'Median = {med_col}')
         print(f'Variance = {var_col}')
         print(f'Standard deviation = {std_col}')
+        print(f'IQR = {iqr}')
 
         print(LINES)
         return
@@ -151,7 +155,13 @@ def get_dataframe():
 
     print('Check for missing dates')
     missed_dates = pd.date_range(start=df.index[0], end=df.index[-1]).difference(df.index)
-    print(missed_dates.values)
+    if missed_dates.values:
+        print(missed_dates.values)
+        for missed_date in missed_dates.values:
+            df.at[missed_date, 'Value'] = df.NA
+            df.bfill(inplace=True)
+    else:
+        print('No missing dates')
 
     print(LINES)
 
@@ -166,7 +176,7 @@ def add_anomalies(df):
     for i in range(10):
         idx = random.randrange(start, last)
         df.iat[idx, 0] = random.random()*1000
-        print(df.iat[idx, 0])
+        #print(df.iat[idx, 0])
 
     return df
 
@@ -236,20 +246,20 @@ if __name__ == '__main__':
     data.add_df(df)
 
     #data.view_df()
-    #data.show_stats()
+    data.show_stats()
     #data.show_col(col_name)
-    #data.show_col_stats(col_name)
+    data.show_col_stats(col_name)
     #show_plot(data.df[col_name], col_name)
     #show_hist(data.df[col_name], col_name)
 
-    data_anomaly = my_data()
-    data_anomaly.add_df(add_anomalies(data.df.copy()))
-    data_anomaly.add_title(TITLE+' (with anomalies)')
-    data_anomaly.view_df()
-    data_anomaly.show_stats()
-    data_anomaly.show_col(col_name)
-    data_anomaly.show_col_stats(col_name)
-    show_plot(data_anomaly.df[col_name], col_name)
-    show_hist(data_anomaly.df[col_name], col_name)
+    #data_anomaly = my_data()
+    #data_anomaly.add_df(add_anomalies(data.df.copy()))
+    #data_anomaly.add_title(TITLE+' (with anomalies)')
+    #data_anomaly.view_df()
+    #data_anomaly.show_stats()
+    #data_anomaly.show_col(col_name)
+    #data_anomaly.show_col_stats(col_name)
+    #show_plot(data_anomaly.df[col_name], col_name)
+    #show_hist(data_anomaly.df[col_name], col_name)
 
     #lsm(data.df, col_name)
