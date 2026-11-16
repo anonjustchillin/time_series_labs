@@ -6,9 +6,10 @@ from bs4 import BeautifulSoup
 import requests
 import scipy.stats as stats
 from lmfit import minimize, Parameters, report_fit
+from sklearn.preprocessing import PolynomialFeatures
 from statsmodels.tsa.seasonal import seasonal_decompose
 import os.path
-from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error, mean_squared_error
+from sklearn.metrics import mean_absolute_error, root_mean_squared_error, r2_score
 
 random.seed(15)
 
@@ -37,6 +38,7 @@ class my_data:
     def __init__(self, title=None, df=None):
         self.title = title
         self.df = df
+        self.best_pol_order = 0
 
     def add_df(self, df):
         self.df = df
@@ -88,6 +90,30 @@ class my_data:
 
         print(LINES)
         return
+
+    def lsm_optimization(self, col_name):
+                # [mae, rmse, r2]
+        orders = {1: {'mae': 0.0, 'rmse': 0.0, 'r2': 0.0},
+                  2: {'mae': 0.0, 'rmse': 0.0, 'r2': 0.0},
+                  3: {'mae': 0.0, 'rmse': 0.0, 'r2': 0.0}}
+
+        curr_mae = None
+        curr_order = 0
+        for order in orders.keys():
+            mae, rmse, r2 = lsm(self.df, col_name, order)
+            orders[order]['mae'] = mae
+            orders[order]['rmse'] = rmse
+            orders[order]['r2'] = r2
+            if curr_mae is None or curr_mae > mae:
+                curr_mae = mae
+                curr_order = order
+
+        self.best_pol_order = curr_order
+        print('LSM optimization results')
+        print(f'Polynomial order: {self.best_pol_order}')
+        print(orders[self.best_pol_order])
+        return
+
 
 def get_data(url=URL_NAME):
     page = requests.get(url)
@@ -145,6 +171,7 @@ def get_dataframe():
     print(LINES)
 
     df['Date'] = pd.to_datetime(df['Year'].astype(str) + '-' + df['Month'].astype(str))
+    df = df.sort_values(by=['Date'], ascending=True)
     df.set_index(pd.DatetimeIndex(df['Date']), inplace=True)
     df.drop(['Date', 'Year', 'Month'], axis=1, inplace=True)
     df['Value'] = df['Value'].astype(float)
@@ -155,7 +182,7 @@ def get_dataframe():
 
     print('Check for missing dates')
     missed_dates = pd.date_range(start=df.index[0], end=df.index[-1]).difference(df.index)
-    if missed_dates.values:
+    if missed_dates.values.size <= 0:
         print(missed_dates.values)
         for missed_date in missed_dates.values:
             df.at[missed_date, 'Value'] = df.NA
@@ -200,38 +227,76 @@ def show_hist(col, col_name):
     return
 
 
-def lsm(df, col_name):
-    def fcn2min(params, x, data):
-        """ model decaying sine wave, subtract data"""
-        slope = params['slope'].value
-        offset = params['offset'].value
+def lsm(df, col_name, order=2, interval = ep_interval):
+    orig_len = len(df)
 
-        model = slope * x + offset
-        return model - data
+    def plot_reg(x, y_real, y_pred, title, predictions=False):
+        plt.figure(figsize=(15, 6))
+        if predictions:
+            plt.vlines(x=[orig_len], ymin=0, ymax=y_pred[-1], color='red', linestyle='--')
+            plt.plot(x[0:orig_len], y_real, color='blue')
+            plt.plot(x[orig_len:], y_pred, color='red')
+        else:
+            plt.scatter(x, y_real, color='blue')
+            plt.plot(x, y_pred, color='red')
+        plt.title(title)
+        plt.xlabel('X')
+        plt.ylabel('y')
+        plt.grid(True)
+
+        plt.show()
+
+
+    def view_score(y_real, y_pred, title):
+        print(title)
+        mae = round(mean_absolute_error(y_real, y_pred), 4)
+        rmse = round(root_mean_squared_error(y_real, y_pred), 4)
+        r2 = round(r2_score(y_real, y_pred), 4)
+        print(f'MAE: {mae}')
+        print(f'RMSE: {rmse}')
+        print(f'R2: {r2}')
+        print()
+        return mae, rmse, r2
 
     X = np.arange(0, len(df))
     y = df[col_name].values
 
-    params = Parameters()
-    params.add('slope', value=1.)
-    params.add('offset', value=0.)
+    ########################### split data (70/30)
+    split_idx = int(len(df) - (len(df)*30/100))
 
-    result = minimize(fcn2min, params, args=(X, y))
+    train_X = np.array(X[0:split_idx]).reshape(-1, 1)
+    train_Y = np.array(y[0:split_idx]).reshape(-1, 1)
+    test_x = np.array(X[split_idx:]).reshape(-1, 1)
+    test_y = np.array(y[split_idx:]).reshape(-1, 1)
 
-    final = y + result.residual
+    ####################### poly LSM
+    poly = PolynomialFeatures(degree=order, interaction_only=False, include_bias=True)
+    train_X_lsm = poly.fit_transform(train_X)
+    test_x_lsm = poly.transform(test_x)
+    w = np.linalg.lstsq(train_X_lsm, train_Y, rcond=None)
 
-    report_fit(result.params)
-    print(LINES)
+    Y_pred_lsm = np.dot(train_X_lsm, w[0])
+    y_pred_lsm = np.dot(test_x_lsm, w[0])
 
-    plt.plot(df[col_name], 'b', label='Original data')
-    plt.plot(df.index.values, final, 'r', label='Fitted line')
-    plt.legend()
-    plt.grid(alpha=0.5)
-    plt.xticks(rotation=45)
-    plt.title('LSM for fitting')
-    plt.show()
+    mae, rmse, r2 = view_score(test_y, y_pred_lsm, f'LSM Polynomial (order={order}) Regression')
 
-    return
+    plot_reg(X, y, np.concatenate((Y_pred_lsm, y_pred_lsm)), f'LSM Polynomial (order={order}) Regression')
+    plot_reg(test_x, test_y, y_pred_lsm, f'LSM Polynomial (order={order}) Regression')
+
+    ############ FORECAST :D
+    half_idx = int(len(df)*interval)
+    new_x_data = np.arange(len(df), len(df)+half_idx+1, 1)
+    prep_new_x_data = np.array(new_x_data).reshape(-1, 1)
+
+    whole_x_data = np.concatenate((X, new_x_data))
+
+    new_x_lsm = poly.transform(prep_new_x_data)
+    new_y_pred_lsm = np.dot(new_x_lsm, w[0])
+    list_new_y_pred_lsm = list(new_y_pred_lsm.ravel())
+
+    plot_reg(whole_x_data, y, list_new_y_pred_lsm, f'LSM Polynomial (order={order}) Forecasting', True)
+
+    return mae, rmse, r2
 
 
 if __name__ == '__main__':
@@ -245,9 +310,9 @@ if __name__ == '__main__':
     data.add_title(TITLE)
     data.add_df(df)
 
-    #data.view_df()
+    data.view_df()
     data.show_stats()
-    #data.show_col(col_name)
+    data.show_col(col_name)
     data.show_col_stats(col_name)
     #show_plot(data.df[col_name], col_name)
     #show_hist(data.df[col_name], col_name)
@@ -262,4 +327,4 @@ if __name__ == '__main__':
     #show_plot(data_anomaly.df[col_name], col_name)
     #show_hist(data_anomaly.df[col_name], col_name)
 
-    #lsm(data.df, col_name)
+    data.lsm_optimization(col_name)
