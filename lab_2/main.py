@@ -1,3 +1,4 @@
+import random
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
@@ -8,6 +9,8 @@ from lmfit import minimize, Parameters, report_fit
 from statsmodels.tsa.seasonal import seasonal_decompose
 import os.path
 from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error, mean_squared_error
+
+random.seed(15)
 
 TITLE = "Price indices - Consumer price indices in Ukraine"
 URL_NAME = "https://unstats.un.org/unsd/mbs/app/DataView.aspx?sid=5001&cid=804&yearfrom=2000&yearto=2026&p=M"
@@ -28,6 +31,7 @@ MONTH_DICT = {
     'NOV': 11,
     'DEC': 12
 }
+ep_interval = 0.5
 
 class my_data:
     def __init__(self, title=None, df=None):
@@ -80,8 +84,6 @@ class my_data:
 
         print(LINES)
         return
-
-
 
 def get_data(url=URL_NAME):
     page = requests.get(url)
@@ -158,6 +160,17 @@ def get_dataframe():
     return df
 
 
+def add_anomalies(df):
+    start = 0
+    last = len(df)-1
+    for i in range(10):
+        idx = random.randrange(start, last)
+        df.iat[idx, 0] = random.random()*1000
+        print(df.iat[idx, 0])
+
+    return df
+
+
 def show_plot(col, col_name):
     plt.figure(figsize=(15, 6))
     plt.plot(col)
@@ -189,22 +202,17 @@ def lsm(df, col_name):
     X = np.arange(0, len(df))
     y = df[col_name].values
 
-    # create a set of Parameters
     params = Parameters()
     params.add('slope', value=1.)
     params.add('offset', value=0.)
 
-    # do fit, here with leastsq model
     result = minimize(fcn2min, params, args=(X, y))
 
-    # calculate final result
     final = y + result.residual
 
-    # write error report
     report_fit(result.params)
     print(LINES)
 
-    # plot results
     plt.plot(df[col_name], 'b', label='Original data')
     plt.plot(df.index.values, final, 'r', label='Fitted line')
     plt.legend()
@@ -227,12 +235,21 @@ if __name__ == '__main__':
     data.add_title(TITLE)
     data.add_df(df)
 
-    data.view_df()
-    data.show_stats()
-    data.show_col(col_name)
-    data.show_col_stats(col_name)
-    show_plot(data.df[col_name], col_name)
-    show_hist(data.df[col_name], col_name)
+    #data.view_df()
+    #data.show_stats()
+    #data.show_col(col_name)
+    #data.show_col_stats(col_name)
+    #show_plot(data.df[col_name], col_name)
+    #show_hist(data.df[col_name], col_name)
 
-    lsm(data.df, col_name)
-    pass
+    data_anomaly = my_data()
+    data_anomaly.add_df(add_anomalies(data.df.copy()))
+    data_anomaly.add_title(TITLE+' (with anomalies)')
+    data_anomaly.view_df()
+    data_anomaly.show_stats()
+    data_anomaly.show_col(col_name)
+    data_anomaly.show_col_stats(col_name)
+    show_plot(data_anomaly.df[col_name], col_name)
+    show_hist(data_anomaly.df[col_name], col_name)
+
+    #lsm(data.df, col_name)
