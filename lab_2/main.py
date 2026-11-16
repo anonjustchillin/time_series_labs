@@ -213,7 +213,7 @@ def show_plot(col, col_name):
     plt.plot(col)
     plt.title(col_name)
     plt.xlabel('Date')
-    plt.ylabel(col_name)
+    plt.ylabel('Price index')
     plt.xticks(rotation=30, ha='right')
     plt.grid(True)
     plt.show()
@@ -299,6 +299,70 @@ def lsm(df, col_name, order=2, interval = ep_interval):
     return mae, rmse, r2
 
 
+def check_anomalies(df, col_name, w, k, p):
+    # w - sliding window size
+    # k - sensitivity coefficient
+    # p - base tolerance percentage
+
+    l = len(df)
+    X = df.index.tolist()
+    y_orig = df[col_name].values
+    y = df[col_name].tolist()
+
+    anomalies = [False for i in range(l)]
+
+    for i in range(2*w, l-1):
+        curr_win = y[i-w : i-1]
+        prev_win = y[i-2*w : i-w-1]
+
+        curr_v = (curr_win[-1] - curr_win[0]) / w
+        prev_v = (prev_win[-1] - prev_win[0]) / w
+        a = curr_v - prev_v
+
+        y_pred = y[i-1] + curr_v + (0.5*a)
+        sum_diff = 0
+        for j in range(i-w, i-1):
+            sum_diff += abs(y[j]-y[j-1])
+
+        # local turbulence index
+        LTI = sum_diff / w
+        if LTI == 0: LTI = 0.001
+
+        threshold = y[i-1]*p + (k*LTI*(1+abs(a)))
+        residual = abs(y[i]-y_pred)
+        if residual > threshold:
+            anomalies[i] = True
+            y[i] = y_pred
+
+    print(f'Anomalies found: {sum(anomalies)}')
+    print(f'Date -- value -- predicted value')
+    for i in range(l):
+        if not anomalies[i]:
+            continue
+        date = X[i]
+        value = round(y_orig[i], 2)
+        value_pred = round(y[i], 2)
+        print(f'{date} -- {value} -- {value_pred}')
+    print()
+    print(LINES)
+
+    X_anomalies = [x for x, a in zip(X, anomalies) if a]
+    y_anomalies = [y for y, a in zip(y_orig, anomalies) if a]
+
+    plt.figure(figsize=(15, 6))
+    plt.plot(df[col_name])
+    plt.scatter(X_anomalies, y_anomalies, c='r')
+    plt.title(f'Anomaly detection (w={w}, k={k}, p={p})')
+    plt.xlabel('Date')
+    plt.ylabel('Price index')
+    plt.xticks(rotation=30, ha='right')
+    plt.grid(True)
+    plt.show()
+
+    return
+
+
+
 if __name__ == '__main__':
     data = my_data()
     col_name = 'Value'
@@ -314,17 +378,25 @@ if __name__ == '__main__':
     data.show_stats()
     data.show_col(col_name)
     data.show_col_stats(col_name)
-    #show_plot(data.df[col_name], col_name)
-    #show_hist(data.df[col_name], col_name)
-
-    #data_anomaly = my_data()
-    #data_anomaly.add_df(add_anomalies(data.df.copy()))
-    #data_anomaly.add_title(TITLE+' (with anomalies)')
-    #data_anomaly.view_df()
-    #data_anomaly.show_stats()
-    #data_anomaly.show_col(col_name)
-    #data_anomaly.show_col_stats(col_name)
-    #show_plot(data_anomaly.df[col_name], col_name)
-    #show_hist(data_anomaly.df[col_name], col_name)
+    show_plot(data.df[col_name], col_name)
+    show_hist(data.df[col_name], col_name)
 
     data.lsm_optimization(col_name)
+
+    data_anomaly = my_data()
+    data_anomaly.add_df(add_anomalies(data.df.copy()))
+    data_anomaly.add_title(TITLE+' (with anomalies)')
+    show_plot(data_anomaly.df[col_name], col_name)
+
+    params = {1: [3, 3, 0],
+              2: [3, 3, 0.1],
+              3: [3, 3, 0.5],
+              4: [3, 1, 0.1],
+              5: [3, 3, 0.1],
+              6: [3, 7, 0.1],
+              7: [3, 3, 0.1],
+              8: [6, 3, 0.1],
+              9: [12, 3, 0.1]}
+    for i in params.keys():
+        w, k, p = params[i]
+        check_anomalies(data_anomaly.df, col_name, w, k, p)
