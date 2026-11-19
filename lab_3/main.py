@@ -215,7 +215,9 @@ def smoothing(df, col_name, alpha, beta, vel, gamma=0.0, acc=0.0):
         y = Y[i]
         samples.append(Sample(y, x, 0))
 
+    w=3
     filter = AlphaBetaGammaFilter(samples[0],
+                                  w,
                                   alpha=alpha,
                                   beta=beta,
                                   gamma=gamma,
@@ -228,8 +230,12 @@ def smoothing(df, col_name, alpha, beta, vel, gamma=0.0, acc=0.0):
     y_pred.insert(0, Y[0])
 
     print('Alpha-Beta-Gamma Filter')
+    print('Starting params:')
     print(f'alpha={alpha}, beta={beta}, gamma={gamma}')
     print(f'velocity={vel}, acceleration={acc}')
+    print('Final params:')
+    print(f'alpha={round(filter.alpha, 4)}, beta={round(filter.beta, 4)}, gamma={round(filter.gamma, 4)}')
+    print(f'velocity={round(filter.last_velocity, 4)}, acceleration={round(filter.last_acceleration, 4)}')
     print()
     comp_df = pd.DataFrame({"y_real": Y, "y_pred": y_pred}, index=X)
     print(comp_df.head())
@@ -257,7 +263,7 @@ if __name__ == '__main__':
     show_plot(data.df[col_name], col_name)
     #show_hist(data.df[col_name], col_name)
 
-    smoothing(data.df, col_name, 0.5, 0.1, 1.0)
+    smoothing(data.df, col_name, 0.1, 0.1, 1.0)
 
 
 
