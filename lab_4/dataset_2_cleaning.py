@@ -80,6 +80,6 @@ def get_data_xlsx():
     print(new_df.head())
     print(new_df.tail())
 
-    new_df.to_csv('cleaned_Data_Set_6', encoding='utf-8', index=True)
+    new_df.to_csv('cleaned_Data_Set_6.csv', encoding='utf-8', index=True)
 
     return new_df
