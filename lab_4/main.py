@@ -9,7 +9,7 @@ from scipy.fftpack import fft
 from tsfresh import extract_features
 from tsfresh.utilities.dataframe_functions import impute
 from scipy.spatial.distance import euclidean, cosine
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import StandardScaler, PolynomialFeatures
 from sklearn.cluster import KMeans, AgglomerativeClustering
 import scipy.stats as stats
 from lmfit import minimize, Parameters, report_fit
@@ -18,7 +18,8 @@ import os.path
 from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.tsa.stattools import adfuller, kpss
 from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
-from sklearn.metrics import silhouette_score, mean_absolute_error, mean_absolute_percentage_error, mean_squared_error
+from sklearn.metrics import silhouette_score, mean_absolute_error, mean_absolute_percentage_error, mean_squared_error, \
+    root_mean_squared_error, r2_score
 import warnings
 
 warnings.filterwarnings('ignore')
@@ -44,14 +45,23 @@ MONTH_DICT = {
 }
 
 class my_data:
-    def __init__(self, title=None, df=None):
+    def __init__(self, title=None, df=None, col_name=None):
         self.title = title
         self.df = df
+        self.value_col = col_name
         self.stationary = False
 
     def add_df(self, df):
         self.df = df
         return
+
+    def add_col_name(self, col_name):
+        if self.df is not None:
+            cols = self.df.columns
+            if col_name in cols:
+                self.value_col = col_name
+                return
+        print('Unable to add a default value column name')
 
     def add_col(self, col, col_name):
         self.df.insert(len(self.df.columns), col_name, col)
@@ -94,6 +104,29 @@ class my_data:
         print(f'Standard deviation = {std_col}')
 
         print(LINES)
+        return
+
+    def lsm_optimization(self, col_name):
+                # [mae, rmse, r2]
+        orders = {1: {'mae': 0.0, 'rmse': 0.0, 'r2': 0.0},
+                  2: {'mae': 0.0, 'rmse': 0.0, 'r2': 0.0},
+                  3: {'mae': 0.0, 'rmse': 0.0, 'r2': 0.0}}
+
+        curr_mae = None
+        curr_order = 0
+        for order in orders.keys():
+            mae, rmse, r2 = lsm(self.df, col_name, order)
+            orders[order]['mae'] = mae
+            orders[order]['rmse'] = rmse
+            orders[order]['r2'] = r2
+            if curr_mae is None or curr_mae > mae:
+                curr_mae = mae
+                curr_order = order
+
+        self.best_pol_order = curr_order
+        print('LSM optimization results')
+        print(f'Polynomial order: {self.best_pol_order}')
+        print(orders[self.best_pol_order])
         return
 
 
@@ -215,6 +248,34 @@ def show_m_y_heatmap(df, col_name):
     plt.ylabel('Month')
     plt.show()
     return
+
+
+def lsm(df, col_name, order=2, interval = 0.5):
+    X = np.arange(0, len(df))
+    y = df[col_name].values
+
+    ########################### split data (70/30)
+    split_idx = int(len(df) - (len(df)*30/100))
+
+    train_X = np.array(X[0:split_idx]).reshape(-1, 1)
+    train_Y = np.array(y[0:split_idx]).reshape(-1, 1)
+    test_x = np.array(X[split_idx:]).reshape(-1, 1)
+    test_y = np.array(y[split_idx:]).reshape(-1, 1)
+
+    ####################### poly LSM
+    poly = PolynomialFeatures(degree=order, interaction_only=False, include_bias=True)
+    train_X_lsm = poly.fit_transform(train_X)
+    test_x_lsm = poly.transform(test_x)
+    w = np.linalg.lstsq(train_X_lsm, train_Y, rcond=None)
+
+    Y_pred_lsm = np.dot(train_X_lsm, w[0])
+    y_pred_lsm = np.dot(test_x_lsm, w[0])
+
+    mae = round(mean_absolute_error(test_y, y_pred_lsm), 4)
+    rmse = round(root_mean_squared_error(test_y, y_pred_lsm), 4)
+    r2 = round(r2_score(test_y, y_pred_lsm), 4)
+
+    return mae, rmse, r2
 
 
 def decompose_ts(col):
@@ -430,8 +491,9 @@ if __name__ == '__main__':
 
     data.add_title(TITLE)
     data.add_df(df)
+    data.add_col_name(col_name)
 
-    show_m_y_heatmap(data.df, col_name)
+    #show_m_y_heatmap(data.df, col_name)
 
     #data.view_df()
     #data.show_stats()
@@ -440,6 +502,7 @@ if __name__ == '__main__':
     #show_plot(data.df[col_name], col_name)
     #show_hist(data.df[col_name], col_name)
 
+    data.lsm_optimization(col_name)
     #decompose_ts(data.df[col_name])
     #data.stationary = check_stationarity(data.df[col_name])
     #clustering(data.df, col_name)
