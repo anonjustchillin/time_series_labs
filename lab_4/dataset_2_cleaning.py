@@ -21,7 +21,7 @@ MONTH_DICT = {
 
 
 
-def get_data_xlsx():
+def get_data_xlsx(is_norm='n'):
     df = pd.read_excel(EXCEL_FILENAME)
     print(f'Dataset {EXCEL_FILENAME}')
     print(df.head())
@@ -94,7 +94,8 @@ def get_data_xlsx():
     grouped_by_region = df.groupby(['SALES_BY_REGION'])[months_cols].sum()
     print(grouped_by_region.head())
     grouped = grouped_by_region.stack().reset_index().drop(['SALES_BY_REGION'], axis=1).rename(columns={'level_1': 'Month_name', 0: 'Value'})
-    grouped['Value_norm'] = MinMaxScaler().fit_transform(np.array(grouped['Value']).reshape(-1, 1))
+    if is_norm == 'y':
+        grouped['Value_norm'] = MinMaxScaler().fit_transform(np.array(grouped['Value']).reshape(-1, 1))
     grouped['Year_Month'] = pd.to_datetime('2000-'+grouped['Month_name'].apply(lambda x: MONTH_DICT[x]).astype(str))
     grouped = grouped.sort_values(by=['Year_Month'], ascending=True)
     def distribute_days(x):
@@ -106,7 +107,7 @@ def get_data_xlsx():
     print(grouped.head(10))
     print(grouped.tail(10))
 
-    new_df = pd.DataFrame({'Date': grouped['Date'], 'Value': grouped['Value_norm']})
+    new_df = pd.DataFrame({'Date': grouped['Date'], 'Value': grouped['Value_norm' if is_norm == 'y' else 'Value']})
     new_df.set_index(pd.DatetimeIndex(new_df['Date']), inplace=True)
     new_df.drop(['Date'], axis=1, inplace=True)
     print(new_df.head())

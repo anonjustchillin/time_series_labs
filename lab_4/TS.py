@@ -10,7 +10,6 @@ class TS:
         self.value_col = col_name
         self.stationary = False
         self.best_pol_order = None
-        self.pol_order_scores = None
 
     def add_df(self, df):
         self.df = df

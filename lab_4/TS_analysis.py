@@ -107,7 +107,7 @@ def lsm_optimization(df, col_name):
     return curr_order
 
 
-def decompose_ts(col, period=1, sma_w=6, ema_w=6):
+def decompose_ts(col, period=1, sma_w=6, ema_w=6, is_norm='n'):
     def seasonal_decompose_ts(model):
         decomp = seasonal_decompose(col, model=model, period=period)
         trend = decomp.trend
@@ -169,9 +169,11 @@ def decompose_ts(col, period=1, sma_w=6, ema_w=6):
         return
 
     seasonal_decompose_ts('additive')
-    #seasonal_decompose_ts('multiplicative')
+    if is_norm == 'n':
+        seasonal_decompose_ts('multiplicative')
     sma_ema()
-    #hurst_exponent()
+    if len(col) >= 100:
+        hurst_exponent()
     print(LINES)
     return
 
@@ -218,10 +220,10 @@ def check_stationarity(col):
 
     rolmean = col.rolling(window=12).mean()
     rolstd = col.rolling(window=12).std()
-    fig = plt.figure(figsize=(12, 8))
-    orig = plt.plot(col, color='blue', label='Original')
-    mean = plt.plot(rolmean, color='red', linestyle='--', label='Rolling Mean')
-    std = plt.plot(rolstd, color='black', linestyle='--', label='Rolling Std')
+    plt.figure(figsize=(12, 8))
+    plt.plot(col, color='blue', label='Original')
+    plt.plot(rolmean, color='red', linestyle='--', label='Rolling Mean')
+    plt.plot(rolstd, color='black', linestyle='--', label='Rolling Std')
     plt.legend(loc='best')
     plt.title('Rolling Mean & Standard Deviation')
     plt.grid(alpha=0.5)
@@ -307,6 +309,8 @@ def correlation(df, col_name, is_stat, w=12):
     plt.grid(alpha=0.5)
     plt.show()
 
+    print(LINES)
+
     return
 
 
@@ -317,11 +321,16 @@ def generate_synthetic_data(data, period=1):
     length = len(df)
     col = df[data.value_col]
     col_orig = col.copy()
+    order = data.best_pol_order
 
-    decomp = seasonal_decompose(col, model='additive', period=period)
-    trend = decomp.trend
-    seasonal = decomp.seasonal
-    residual = decomp.resid
+    coeffs = np.polyfit(np.arange(length), col.values, deg=order)
+    trend = np.polyval(coeffs, np.arange(length))
+
+    detrended = pd.Series(col.values - trend, index=col.index)
+    monthly_seasonal = detrended.groupby(detrended.index.month).mean()
+    seasonal = detrended.index.month.map(monthly_seasonal).values
+    residual = detrended.values - seasonal
+
     phi_1 = pd.Series(residual).autocorr(lag=1)
     sigma_r = np.std(residual)
 
@@ -336,11 +345,14 @@ def generate_synthetic_data(data, period=1):
     col_2 = pd.Series(comp_2, index=col.index)
     col_2_orig = col_2.copy()
 
-    col_diff = col.diff().dropna()
-    col_2_diff = col_2.diff().dropna()
+    print(col_2.head())
+    print(col_2.tail())
 
     # verifying the new time series
     if not data.stationary:
+        col_diff = col.diff().dropna()
+        col_2_diff = col_2.diff().dropna()
+
         metrics = pd.DataFrame({
             'Original_ts': [col.mean(), col.std(), col.median(),
                             col_diff.mean(), col_diff.std(), col_diff.autocorr(1)],
@@ -404,14 +416,15 @@ def generate_synthetic_data(data, period=1):
     plt.grid(alpha=0.5)
     plt.show()
 
-    plt.figure(figsize=(12, 5))
-    plt.hist(col_diff, bins=15, alpha=0.5, density=True, label='Original')
-    plt.hist(col_2_diff, bins=15, alpha=0.5, density=True, label='Synthetic')
-    plt.title('Differentiated Original vs Synthetic time series')
-    plt.legend()
-    plt.grid(alpha=0.5)
-    plt.show()
+    if not data.stationary:
+        plt.figure(figsize=(12, 5))
+        plt.hist(col_diff, bins=15, alpha=0.5, density=True, label='Original')
+        plt.hist(col_2_diff, bins=15, alpha=0.5, density=True, label='Synthetic')
+        plt.title('Differentiated Original vs Synthetic time series')
+        plt.legend()
+        plt.grid(alpha=0.5)
+        plt.show()
 
-    plot_acf(col_diff, lags=12, title='ACF (Differentiated Original time series)')
-    plot_acf(col_2_diff, lags=12, title='ACF (Differentiated Synthetic time series)')
-    plt.show()
+        plot_acf(col_diff, title='ACF (Differentiated Original time series)')
+        plot_acf(col_2_diff, title='ACF (Differentiated Synthetic time series)')
+        plt.show()
