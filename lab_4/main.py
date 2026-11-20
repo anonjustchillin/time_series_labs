@@ -248,6 +248,7 @@ def decompose_ts(col):
         ax.set_xlabel('Time interval')
         ax.set_ylabel('R/S ratio')
         ax.grid(True)
+        plt.title('R/S analysis')
         plt.show()
 
         print(f"H = {H:.4f}, c = {c:.4f}")
@@ -362,7 +363,26 @@ def clustering(df, col_name):
     return
 
 
-def correlation():
+def correlation(df, col_name, is_stat, w=12):
+    col = df[col_name].copy()
+
+    plot_acf(col)
+    plot_pacf(col)
+    plt.show()
+    if not is_stat:
+        col = col.diff().dropna()
+        plot_acf(col, title='ACF (differentiated)')
+        plot_pacf(col, title='PACF (differentiated)')
+        plt.show()
+
+    rolling_corr = col.rolling(window=w).apply(lambda x: x.autocorr(), raw=False)
+    plt.figure(figsize=(12, 6))
+    plt.plot(rolling_corr, color='blue')
+    plt.axhline(y=0, color='red', linestyle='--', alpha=0.7)
+    plt.title(f'Rolling Autocorrelation (window_size={w}, lag=1)')
+    plt.grid(alpha=0.5)
+    plt.show()
+
     return
 
 
@@ -386,7 +406,6 @@ if __name__ == '__main__':
 
     #decompose_ts(data.df[col_name])
     #data.stationary = check_stationarity(data.df[col_name])
+    #clustering(data.df, col_name)
+    correlation(data.df, col_name, data.stationary)
 
-    clustering(data.df, col_name)
-
-    pass
