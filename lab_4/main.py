@@ -281,14 +281,19 @@ def check_stationarity(col):
             output['Critical_Value_(%s)'%key] = value
         print(output)
 
-        if (output['p_value'] <= 0.05) & (output['Critical_Value_(5%)'] > output['ADF_Statistic']):
-            print("Stationary")
-            print(LINES)
-            return True
+        if ((output['p_value'] <= 0.05) & (output['Critical_Value_(5%)'] > output['ADF_Statistic'])):
+            if (output['ADF_Statistic'] < output['Critical_Value_(1%)'] and
+                output['ADF_Statistic'] < output['Critical_Value_(5%)'] and
+                output['ADF_Statistic'] < output['Critical_Value_(10%)']):
+                is_stat = False
+            else:
+                is_stat = True
         else:
-            print("Non-stationary")
-            print(LINES)
-            return False
+            is_stat = False
+
+        print("Stationary" if is_stat else "Non-stationary")
+        print(LINES)
+        return is_stat
 
     rolmean = col.rolling(window=12).mean()
     rolstd = col.rolling(window=12).std()
