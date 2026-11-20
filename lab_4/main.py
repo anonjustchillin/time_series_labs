@@ -39,6 +39,7 @@ MONTH_DICT = {
     'NOV': 11,
     'DEC': 12
 }
+EXCEL_FILENAME = 'Data_Set_6.xlsx'
 
 class my_data:
     def __init__(self, title=None, df=None, col_name=None):
@@ -208,6 +209,50 @@ def get_dataframe():
     df.to_csv('cleaned_'+FILENAME, encoding='utf-8', index=True)
 
     return df
+
+
+def get_data_xlsx():
+    df = pd.read_excel(EXCEL_FILENAME)
+    print(df.head())
+    print(df.tail())
+
+    print(LINES)
+
+    print(len(df[df.duplicated(subset=['SALES_ID'])]))
+    print(len(df[df.duplicated()]))
+
+    print(LINES)
+
+    print(df.columns)
+    print(df.SALES_ID.value_counts())
+    print(pd.unique(df.SALES_BY_REGION))
+    print(df.SALES_BY_REGION.value_counts())
+    df.SALES_BY_REGION = df.SALES_BY_REGION.str.strip()
+    print(pd.unique(df.SALES_BY_REGION))
+
+    print(LINES)
+
+    print('Checking for non-numeric values')
+    months_cols = df.iloc[:, 2:-1].columns
+    for month in months_cols:
+        print(month)
+        print(df[~df[month].apply(np.isreal)][month])
+    print()
+
+    print(df.head())
+    print(df.tail())
+
+    df = df.replace({'n.a.': pd.NA, 'not avilable': pd.NA})
+
+    print(df.head())
+    print(df.tail())
+
+    #TODO check na
+    #TODO check negative values
+    #TODO change type
+
+    #df.to_csv('cleaned_' + EXCEL_FILENAME, encoding='utf-8', index=True)
+    return
 
 
 def show_plot(col, col_name):
@@ -589,28 +634,37 @@ if __name__ == '__main__':
     data = my_data()
     col_name = 'Value'
 
-    if not os.path.exists(FILENAME):
-        get_data()
-    df = get_dataframe()
+    while True:
+        mode = int(input("Enter mode (1 - Price Index Data in Ukraine, 2 - Data_Set_6): "))
+        if mode == 1 or mode == 2:
+            break
+        print('Try again...')
 
-    data.add_title(TITLE)
-    data.add_df(df)
-    data.add_col_name(col_name)
+    if mode == 1:
+        if not os.path.exists(FILENAME):
+            get_data()
+        df = get_dataframe()
+    else:
+        get_data_xlsx()
 
+    #data.add_title(TITLE)
+    #data.add_df(df)
+    #data.add_col_name(col_name)
+#
     #show_m_y_heatmap(data.df, col_name)
-
+#
     #data.view_df()
     #data.show_stats()
     #data.show_col(col_name)
     #data.show_col_stats(col_name)
     #show_plot(data.df[col_name], col_name)
     #show_hist(data.df[col_name], col_name)
-
-    data.lsm_optimization(col_name)
+#
+    #data.lsm_optimization(col_name)
     #decompose_ts(data.df[col_name])
     #data.stationary = check_stationarity(data.df[col_name])
     #clustering(data.df, col_name)
     #correlation(data.df, col_name, data.stationary)
-
-    generate_synthetic_data(data)
+#
+    #generate_synthetic_data(data)
 
