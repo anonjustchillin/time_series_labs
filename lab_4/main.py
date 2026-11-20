@@ -3,6 +3,9 @@ import numpy as np
 import matplotlib.pyplot as plt
 from bs4 import BeautifulSoup
 import requests
+from hurst import compute_Hc
+from scipy.spatial.distance import euclidean, cosine
+from sklearn.cluster import KMeans, AgglomerativeClustering
 import scipy.stats as stats
 from lmfit import minimize, Parameters, report_fit
 from statsmodels.tsa.seasonal import seasonal_decompose
@@ -36,6 +39,7 @@ class my_data:
     def __init__(self, title=None, df=None):
         self.title = title
         self.df = df
+        self.stationary = False
 
     def add_df(self, df):
         self.df = df
@@ -181,20 +185,114 @@ def show_hist(col, col_name):
 
 
 def decompose_ts(col):
-    decomp = seasonal_decompose(col, model='multiplicative')
-    trend = decomp.trend
-    seasonal = decomp.seasonal
-    residual = decomp.resid
+    def seasonal_decompose_ts(model):
+        decomp = seasonal_decompose(col, model=model)
+        trend = decomp.trend
+        seasonal = decomp.seasonal
+        residual = decomp.resid
 
-    fig, ax = plt.subplots(2, 2)
-    fig.set_figheight(8)
-    fig.set_figwidth(14)
-    ax[0, 0].plot(col); ax[0, 0].set_title("Original data")
-    ax[0, 1].plot(trend); ax[0, 1].set_title("Trend")
-    ax[1, 0].plot(seasonal); ax[1, 0].set_title("Seasonality")
-    ax[1, 1].plot(residual); ax[1, 1].set_title("Residuals")
+        fig, ax = plt.subplots(2, 2)
+        fig.set_figheight(8)
+        fig.set_figwidth(14)
+        ax[0, 0].plot(col); ax[0, 0].set_title("Original data")
+        ax[0, 1].plot(trend); ax[0, 1].set_title("Trend")
+        ax[1, 0].plot(seasonal); ax[1, 0].set_title("Seasonality")
+        ax[1, 1].plot(residual); ax[1, 1].set_title("Residuals")
+
+        plt.suptitle(f'Decomposition (model={model})')
+        plt.show()
+
+    def sma_ema(sma_w=6, ema_w=6):
+        sma = col.rolling(window=sma_w).mean()
+        ema = col.ewm(span=ema_w, adjust=False).mean()
+
+        fig = plt.figure(figsize=(12, 8))
+        plt.plot(col, label='Original data')
+        plt.plot(sma, label=f'{sma_w}-Month SMA', linestyle='--', color='orange')
+        plt.title('SMA and Original data')
+        plt.grid(alpha=0.5)
+        plt.legend()
+        plt.show()
+
+        fig = plt.figure(figsize=(12, 8))
+        plt.plot(col, label='Original data')
+        plt.plot(ema, label=f'{ema_w}-Month EMA', linestyle='--', color='green')
+        plt.title('EMA and Original data')
+        plt.grid(alpha=0.5)
+        plt.legend()
+        plt.show()
+
+    def hurst_exponent():
+        H, c, data = compute_Hc(col)
+
+        f, ax = plt.subplots()
+        ax.plot(data[0], c * data[0] ** H, color="blue")
+        ax.scatter(data[0], data[1], color="red")
+        ax.set_xscale('log')
+        ax.set_yscale('log')
+        ax.set_xlabel('Time interval')
+        ax.set_ylabel('R/S ratio')
+        ax.grid(True)
+        plt.show()
+
+        print(f"H = {H:.4f}, c = {c:.4f}")
+        if H == 0.5:
+            print('H == 0.5: Random walk')
+        elif H < 0.5:
+            print('H < 0.5: Negative trend')
+        else:
+            print('H > 0.5: Positive trend')
+        return
+
+    seasonal_decompose_ts('additive')
+    seasonal_decompose_ts('multiplicative')
+    sma_ema()
+    hurst_exponent()
+    print(LINES)
+    return
+
+
+def check_stationarity(col):
+    def KPSS():
+        return
+
+    def ADF_test():
+        result = adfuller(col, result_object=False)
+        output = pd.Series(result[0:4],
+                             index=['ADF_Statistic', 'p_value', 'Lags_Used', 'Observations'])
+        for key, value in result[4].items():
+            output['Critical_Value_(%s)'%key] = value
+        print(output)
+
+        if (output['p_value'] <= 0.05) & (output['Critical_Value_(5%)'] > output['ADF_Statistic']):
+            print("Stationary")
+            print(LINES)
+            return True
+        else:
+            print("Non-stationary")
+            print(LINES)
+            return False
+
+    rolmean = col.rolling(window=12).mean()
+    rolstd = col.rolling(window=12).std()
+    fig = plt.figure(figsize=(12, 8))
+    orig = plt.plot(col, color='blue', label='Original')
+    mean = plt.plot(rolmean, color='red', linestyle='--', label='Rolling Mean')
+    std = plt.plot(rolstd, color='black', linestyle='--', label='Rolling Std')
+    plt.legend(loc='best')
+    plt.title('Rolling Mean & Standard Deviation')
+    plt.grid(alpha=0.5)
     plt.show()
 
+    is_stat = ADF_test()
+    return is_stat
+
+
+def clustering():
+    return
+
+
+def correlation():
     return
 
 
@@ -217,5 +315,6 @@ if __name__ == '__main__':
     show_hist(data.df[col_name], col_name)
 
     decompose_ts(data.df[col_name])
+    data.stationary = check_stationarity(data.df[col_name])
 
     pass
