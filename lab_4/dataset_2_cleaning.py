@@ -4,6 +4,22 @@ from sklearn.preprocessing import MinMaxScaler
 
 EXCEL_FILENAME = 'Data_Set_6.xlsx'
 
+MONTH_DICT = {
+    'JANUARY': 1,
+    'FEBRUARY': 2,
+    'MARCH': 3,
+    'APRIL': 4,
+    'MAY': 5,
+    'JUNE': 6,
+    'JULY': 7,
+    'AUGUST': 8,
+    'SEPTEMBER': 9,
+    'OCTOBER': 10,
+    'NOVEMBER': 11,
+    'DECEMBER': 12
+}
+
+
 
 def get_data_xlsx():
     df = pd.read_excel(EXCEL_FILENAME)
@@ -75,16 +91,26 @@ def get_data_xlsx():
     print()
 
     print('Creating a new dataset')
-    sum_by_month = []
-    for month in months_cols:
-        sum_by_month.append(df[month].sum())
-    sum_by_month = MinMaxScaler().fit_transform(np.array(sum_by_month).reshape(-1, 1))
-    date_col = pd.date_range(start='31-1-2000', periods=12, freq='ME').to_series()
-    new_df = pd.DataFrame({'Dates': date_col, 'Value': sum_by_month.reshape(-1)})
+    grouped_by_region = df.groupby(['SALES_BY_REGION'])[months_cols].sum()
+    print(grouped_by_region.head())
+    grouped = grouped_by_region.stack().reset_index().drop(['SALES_BY_REGION'], axis=1).rename(columns={'level_1': 'Month_name', 0: 'Value'})
+    grouped['Value_norm'] = MinMaxScaler().fit_transform(np.array(grouped['Value']).reshape(-1, 1))
+    grouped['Year_Month'] = pd.to_datetime('2000-'+grouped['Month_name'].apply(lambda x: MONTH_DICT[x]).astype(str))
+    grouped = grouped.sort_values(by=['Year_Month'], ascending=True)
+    def distribute_days(x):
+        start = x['Year_Month'].iloc[0]
+        end = start + pd.offsets.MonthEnd(0)
+        x['Date'] = pd.date_range(start=start, end=end, periods=len(x)).strftime("%Y-%m-%d")
+        return x
+    grouped = grouped.groupby('Month_name', group_keys=False).apply(distribute_days)
+    print(grouped.head(10))
+    print(grouped.tail(10))
+
+    new_df = pd.DataFrame({'Date': grouped['Date'], 'Value': grouped['Value_norm']})
+    new_df.set_index(pd.DatetimeIndex(new_df['Date']), inplace=True)
+    new_df.drop(['Date'], axis=1, inplace=True)
     print(new_df.head())
     print(new_df.tail())
-
-    #TODO somehow make more than 12 points (preferably 100)
 
     new_df.to_csv('cleaned_Data_Set_6.csv', encoding='utf-8', index=True)
 
