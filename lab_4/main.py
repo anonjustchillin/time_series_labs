@@ -1,10 +1,15 @@
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
+import seaborn as sns
 from bs4 import BeautifulSoup
 import requests
 from hurst import compute_Hc
+from scipy.fftpack import fft
+from tsfresh import extract_features
+from tsfresh.utilities.dataframe_functions import impute
 from scipy.spatial.distance import euclidean, cosine
+from sklearn.preprocessing import StandardScaler
 from sklearn.cluster import KMeans, AgglomerativeClustering
 import scipy.stats as stats
 from lmfit import minimize, Parameters, report_fit
@@ -149,6 +154,7 @@ def get_dataframe():
     print(LINES)
 
     df['Date'] = pd.to_datetime(df['Year'].astype(str) + '-' + df['Month'].astype(str))
+    df = df.sort_values(by=['Date'], ascending=True)
     df.set_index(pd.DatetimeIndex(df['Date']), inplace=True)
     df.drop(['Date', 'Year', 'Month'], axis=1, inplace=True)
     df['Value'] = df['Value'].astype(float)
@@ -159,7 +165,13 @@ def get_dataframe():
 
     print('Check for missing dates')
     missed_dates = pd.date_range(start=df.index[0], end=df.index[-1]).difference(df.index)
-    print(missed_dates.values)
+    if missed_dates.values.size <= 0:
+        print(missed_dates.values)
+        for missed_date in missed_dates.values:
+            df.at[missed_date, 'Value'] = df.NA
+            df.bfill(inplace=True)
+    else:
+        print('No missing dates')
 
     print(LINES)
 
@@ -311,7 +323,42 @@ def check_stationarity(col):
     return is_stat
 
 
-def clustering():
+def clustering(df, col_name):
+    df = df.reset_index()
+    df = df.rename(columns={'index': 'Date'})
+    df['Year'] = df['Date'].dt.year
+    df['Year'] = df['Year'].astype('category')
+    year_count = len(pd.unique(df['Year']))
+    df['Year'] = df['Year'].cat.rename_categories(range(0, year_count))
+    df = df.reset_index()
+
+    extracted_features = extract_features(df, column_id='index', column_sort='Year', column_value=col_name)
+    impute(extracted_features)
+    print(extracted_features.head())
+
+    kmeans = KMeans(n_clusters=4, random_state=42)
+    kmeans.fit(extracted_features)
+
+    n_clusters = kmeans.n_clusters
+    df['Cluster'] = kmeans.labels_
+    print(f'Number of clusters: {n_clusters}')
+    print('Number of values in each cluster:')
+    print(df['Cluster'].value_counts())
+    print(df[['Date', col_name, 'Cluster']].head())
+    print(df[['Date', col_name, 'Cluster']].tail())
+
+    plt.figure(figsize=(12, 6))
+    sns.scatterplot(x='Date', y=col_name, hue='Cluster', data=df)
+    plt.title(f'K-means clustering ({n_clusters} clusters)')
+    plt.grid(alpha=0.5)
+    plt.show()
+
+    sns.set_style("whitegrid")
+    sns.relplot(x='Date', y=col_name, data=df, col='Cluster', col_wrap=2, kind='scatter')
+    plt.show()
+
+    print(LINES)
+
     return
 
 
@@ -330,14 +377,16 @@ if __name__ == '__main__':
     data.add_title(TITLE)
     data.add_df(df)
 
-    data.view_df()
-    data.show_stats()
-    data.show_col(col_name)
-    data.show_col_stats(col_name)
-    show_plot(data.df[col_name], col_name)
-    show_hist(data.df[col_name], col_name)
+    #data.view_df()
+    #data.show_stats()
+    #data.show_col(col_name)
+    #data.show_col_stats(col_name)
+    #show_plot(data.df[col_name], col_name)
+    #show_hist(data.df[col_name], col_name)
 
-    decompose_ts(data.df[col_name])
-    data.stationary = check_stationarity(data.df[col_name])
+    #decompose_ts(data.df[col_name])
+    #data.stationary = check_stationarity(data.df[col_name])
+
+    clustering(data.df, col_name)
 
     pass
