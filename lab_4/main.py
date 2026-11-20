@@ -11,9 +11,12 @@ from lmfit import minimize, Parameters, report_fit
 from statsmodels.tsa.seasonal import seasonal_decompose
 import os.path
 from statsmodels.tsa.arima.model import ARIMA
-from statsmodels.tsa.stattools import adfuller
+from statsmodels.tsa.stattools import adfuller, kpss
 from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
 from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error, mean_squared_error
+import warnings
+
+warnings.filterwarnings('ignore')
 
 TITLE = "Price indices - Consumer price indices in Ukraine"
 URL_NAME = "https://unstats.un.org/unsd/mbs/app/DataView.aspx?sid=5001&cid=804&yearfrom=2000&yearto=2026&p=M"
@@ -254,7 +257,21 @@ def decompose_ts(col):
 
 def check_stationarity(col):
     def KPSS():
-        return
+        result = kpss(col)
+        output = pd.Series(result[0:3],
+                           index=['KPSS_Statistic', 'p_value', 'Lags_Used'])
+        for key, value in result[3].items():
+            output['Critical_Value_(%s)' % key] = value
+        print(output)
+
+        if output['p_value'] >= 0.05:
+            print("Stationary")
+            print(LINES)
+            return True
+        else:
+            print("Non-stationary")
+            print(LINES)
+            return False
 
     def ADF_test():
         result = adfuller(col, result_object=False)
@@ -285,6 +302,7 @@ def check_stationarity(col):
     plt.show()
 
     is_stat = ADF_test()
+    is_stat = KPSS()
     return is_stat
 
 
