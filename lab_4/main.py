@@ -18,7 +18,7 @@ import os.path
 from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.tsa.stattools import adfuller, kpss
 from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
-from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error, mean_squared_error
+from sklearn.metrics import silhouette_score, mean_absolute_error, mean_absolute_percentage_error, mean_squared_error
 import warnings
 
 warnings.filterwarnings('ignore')
@@ -335,9 +335,25 @@ def clustering(df, col_name):
 
     extracted_features = extract_features(df, column_id='index', column_sort='Year', column_value=col_name)
     impute(extracted_features)
-    print(extracted_features.head())
+    #print(extracted_features.head())
 
-    kmeans = KMeans(n_clusters=4, random_state=42)
+    print('Testing k from 2 to 9 using Silhouette score')
+    cluster_range = range(2, 9)
+    best_score = 0
+    best_k = cluster_range[0]
+    for n_cluster in cluster_range:
+        kmeans = KMeans(n_clusters=n_cluster, random_state=42)
+        cluster_labels = kmeans.fit_predict(extracted_features)
+
+        sil_score = silhouette_score(extracted_features, cluster_labels)
+        print(f'k={n_cluster}: sil_score = {sil_score:.4f}')
+        if sil_score > best_score:
+            best_score = sil_score
+            best_k = n_cluster
+    print(f'Best score: sil_score={best_score:.4f} at k={best_k}')
+    print()
+
+    kmeans = KMeans(n_clusters=best_k, random_state=42)
     kmeans.fit(extracted_features)
 
     n_clusters = kmeans.n_clusters
@@ -406,6 +422,6 @@ if __name__ == '__main__':
 
     #decompose_ts(data.df[col_name])
     #data.stationary = check_stationarity(data.df[col_name])
-    #clustering(data.df, col_name)
-    correlation(data.df, col_name, data.stationary)
+    clustering(data.df, col_name)
+    #correlation(data.df, col_name, data.stationary)
 
