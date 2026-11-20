@@ -107,9 +107,9 @@ def lsm_optimization(df, col_name):
     return curr_order
 
 
-def decompose_ts(col):
+def decompose_ts(col, period=1, sma_w=6, ema_w=6):
     def seasonal_decompose_ts(model):
-        decomp = seasonal_decompose(col, model=model)
+        decomp = seasonal_decompose(col, model=model, period=period)
         trend = decomp.trend
         seasonal = decomp.seasonal
         residual = decomp.resid
@@ -125,7 +125,7 @@ def decompose_ts(col):
         plt.suptitle(f'Decomposition (model={model})')
         plt.show()
 
-    def sma_ema(sma_w=6, ema_w=6):
+    def sma_ema():
         sma = col.rolling(window=sma_w).mean()
         ema = col.ewm(span=ema_w, adjust=False).mean()
 
@@ -169,9 +169,9 @@ def decompose_ts(col):
         return
 
     seasonal_decompose_ts('additive')
-    seasonal_decompose_ts('multiplicative')
+    #seasonal_decompose_ts('multiplicative')
     sma_ema()
-    hurst_exponent()
+    #hurst_exponent()
     print(LINES)
     return
 
@@ -310,7 +310,7 @@ def correlation(df, col_name, is_stat, w=12):
     return
 
 
-def generate_synthetic_data(data):
+def generate_synthetic_data(data, period=1):
     print('Generating a synthetic dataset...')
     # getting real data properties
     df = data.df.copy()
@@ -318,7 +318,7 @@ def generate_synthetic_data(data):
     col = df[data.value_col]
     col_orig = col.copy()
 
-    decomp = seasonal_decompose(col, model='additive')
+    decomp = seasonal_decompose(col, model='additive', period=period)
     trend = decomp.trend
     seasonal = decomp.seasonal
     residual = decomp.resid

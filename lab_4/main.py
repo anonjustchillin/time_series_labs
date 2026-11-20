@@ -47,7 +47,11 @@ if __name__ == '__main__':
     ts.add_best_pol_order(curr_order)
 
     print('TIME SERIES DECOMPOSITION')
-    decompose_ts(ts.df[ts.value_col])
+    if mode == 1:
+        period, sma_w, ema_w = 1, 6, 6
+    else:
+        period, sma_w, ema_w = 4, 3, 3
+    decompose_ts(ts.df[ts.value_col], period, sma_w, ema_w)
 
     print("CHECKING STATIONARITY")
     ts.stationary = check_stationarity(ts.df[ts.value_col])

@@ -1,5 +1,6 @@
 import pandas as pd
 import numpy as np
+from sklearn.preprocessing import MinMaxScaler
 
 EXCEL_FILENAME = 'Data_Set_6.xlsx'
 
@@ -63,6 +64,8 @@ def get_data_xlsx():
     print(f'Overall duplicates in dataset: {len(df[df.duplicated()])}')
     print()
 
+    df = df.sort_values(by=['SALES_ID'], ascending=True)
+
     print(df.head())
     print(df.tail())
     print()
@@ -75,10 +78,13 @@ def get_data_xlsx():
     sum_by_month = []
     for month in months_cols:
         sum_by_month.append(df[month].sum())
-    date_col = pd.date_range(start='31-1-2025', periods=12, freq='ME').to_series()
-    new_df = pd.DataFrame({'Dates': date_col, 'Value': sum_by_month})
+    sum_by_month = MinMaxScaler().fit_transform(np.array(sum_by_month).reshape(-1, 1))
+    date_col = pd.date_range(start='31-1-2000', periods=12, freq='ME').to_series()
+    new_df = pd.DataFrame({'Dates': date_col, 'Value': sum_by_month.reshape(-1)})
     print(new_df.head())
     print(new_df.tail())
+
+    #TODO somehow make more than 12 points (preferably 100)
 
     new_df.to_csv('cleaned_Data_Set_6.csv', encoding='utf-8', index=True)
 
