@@ -199,6 +199,24 @@ def show_hist(col, col_name):
     return
 
 
+def show_m_y_heatmap(df, col_name):
+    df = df.reset_index()
+    df = df.rename(columns={'index': 'Date'})
+    df['Year'] = df['Date'].dt.year
+    df['Month'] = df['Date'].dt.month
+
+    heatmap_data = pd.pivot_table(df, values=col_name,
+                                   index=['Year'],
+                                   columns='Month')
+
+    sns.heatmap(heatmap_data, cmap="YlGnBu")
+    plt.title('Seasonal heatmap (Year/Month)')
+    plt.xlabel('Year')
+    plt.ylabel('Month')
+    plt.show()
+    return
+
+
 def decompose_ts(col):
     def seasonal_decompose_ts(model):
         decomp = seasonal_decompose(col, model=model)
@@ -413,6 +431,8 @@ if __name__ == '__main__':
     data.add_title(TITLE)
     data.add_df(df)
 
+    show_m_y_heatmap(data.df, col_name)
+
     #data.view_df()
     #data.show_stats()
     #data.show_col(col_name)
@@ -422,6 +442,6 @@ if __name__ == '__main__':
 
     #decompose_ts(data.df[col_name])
     #data.stationary = check_stationarity(data.df[col_name])
-    clustering(data.df, col_name)
+    #clustering(data.df, col_name)
     #correlation(data.df, col_name, data.stationary)
 
