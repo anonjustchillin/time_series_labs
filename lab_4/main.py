@@ -5,24 +5,20 @@ import seaborn as sns
 from bs4 import BeautifulSoup
 import requests
 from hurst import compute_Hc
-from scipy.fftpack import fft
+from scipy.stats import ks_2samp, levene, ttest_ind, t
 from tsfresh import extract_features
 from tsfresh.utilities.dataframe_functions import impute
-from scipy.spatial.distance import euclidean, cosine
-from sklearn.preprocessing import StandardScaler, PolynomialFeatures
-from sklearn.cluster import KMeans, AgglomerativeClustering
-import scipy.stats as stats
-from lmfit import minimize, Parameters, report_fit
+from sklearn.preprocessing import PolynomialFeatures
+from sklearn.cluster import KMeans
 from statsmodels.tsa.seasonal import seasonal_decompose
 import os.path
-from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.tsa.stattools import adfuller, kpss
 from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
-from sklearn.metrics import silhouette_score, mean_absolute_error, mean_absolute_percentage_error, mean_squared_error, \
-    root_mean_squared_error, r2_score
+from sklearn.metrics import silhouette_score, mean_absolute_error, root_mean_squared_error, r2_score
 import warnings
-
 warnings.filterwarnings('ignore')
+
+np.random.seed(42)
 
 TITLE = "Price indices - Consumer price indices in Ukraine"
 URL_NAME = "https://unstats.un.org/unsd/mbs/app/DataView.aspx?sid=5001&cid=804&yearfrom=2000&yearto=2026&p=M"
@@ -127,6 +123,7 @@ class my_data:
         print('LSM optimization results')
         print(f'Polynomial order: {self.best_pol_order}')
         print(orders[self.best_pol_order])
+        print(LINES)
         return
 
 
@@ -481,6 +478,113 @@ def correlation(df, col_name, is_stat, w=12):
     return
 
 
+def generate_synthetic_data(data: my_data):
+    print('Generating a synthetic dataset...')
+    # getting real data properties
+    df = data.df.copy()
+    length = len(df)
+    col = df[data.value_col]
+    col_orig = col.copy()
+
+    decomp = seasonal_decompose(col, model='additive')
+    trend = decomp.trend
+    seasonal = decomp.seasonal
+    residual = decomp.resid
+    phi_1 = pd.Series(residual).autocorr(lag=1)
+    sigma_r = np.std(residual)
+
+    # generating a synthetic time series
+    sigma_eps = sigma_r * np.sqrt(1 - phi_1 ** 2)
+    eps = np.random.normal(0, sigma_eps, size=length)
+    residuals_2 = np.zeros(length)
+    residuals_2[0] = np.random.normal(0, sigma_r)
+    for i in range(1, length):
+        residuals_2[i] = phi_1 * residuals_2[i-1] + eps[i]
+    comp_2 = trend + seasonal + residuals_2
+    col_2 = pd.Series(comp_2, index=col.index)
+    col_2_orig = col_2.copy()
+
+    col_diff = col.diff().dropna()
+    col_2_diff = col_2.diff().dropna()
+
+    # verifying the new time series
+    if not data.stationary:
+        metrics = pd.DataFrame({
+            'Original_ts': [col.mean(), col.std(), col.median(),
+                            col_diff.mean(), col_diff.std(), col_diff.autocorr(1)],
+            'Synthetic_ts': [col_2.mean(), col_2.std(), col_2.median(),
+                             col_2_diff.mean(), col_2_diff.std(),col_2_diff.autocorr()]
+        }, index=['Mean', 'Std', 'Median', 'Mean_diff', 'Std_diff', 'Autocorr'])
+
+        col = col_diff
+        col_2 = col_2_diff
+    else:
+        metrics = pd.DataFrame({
+            'Original_ts': [col.mean(), col.std(), col.median()],
+            'Synthetic_ts': [col_2.mean(), col_2.std(), col_2.median()]
+        }, index=['Mean', 'Std', 'Median'])
+
+    print(metrics.round(4))
+    print(LINES)
+
+    ks_stat, ks_p = ks_2samp(col, col_2)
+    print(f"KS Statistic: {ks_stat:.4f}")
+    print(f"P-value: {ks_p:.4f}")
+    if ks_p < 0.05:
+        print("The two samples come from different distributions.")
+    else:
+        print("No significant distributional difference detected.")
+
+    plt.figure(figsize=(8, 5))
+    plt.hist(col, bins=25, density=True, alpha=0.6, label="Original")
+    plt.hist(col_2, bins=25, density=True, alpha=0.6, label="Synthetic")
+    plt.title("Two-Sample Kolmogorov-Smirnov Test")
+    plt.xlabel("Value")
+    plt.ylabel("Density")
+    plt.legend()
+    plt.show()
+    print(LINES)
+
+    l_stat, l_p = levene(col, col_2, center='median')
+    print(f"Levene's Statistic: {l_stat:.4f}")
+    print(f"P-value: {l_p:.4f}")
+    if l_p < 0.05:
+        print("The variance among groups is not equal.")
+    else:
+        print("The variance among groups is equal.")
+    print(LINES)
+
+    t_stat, t_p = ttest_ind(col, col_2, equal_var=False)
+    print(f"TTest Statistic: {t_stat:.4f}")
+    print(f"P-value: {t_p:.4f}")
+    if t_p < 0.05:
+        print("2 independent samples do not have identical average (expected) values.")
+    else:
+        print("2 independent samples have identical average (expected) values.")
+    print(LINES)
+
+    # plots
+    plt.figure(figsize=(12, 5))
+    plt.plot(col_orig, label='Original', linestyle='--', alpha=0.85)
+    plt.plot(col_2_orig, label='Synthetic', linewidth=2)
+    plt.title('Original vs Synthetic time series')
+    plt.legend()
+    plt.grid(alpha=0.5)
+    plt.show()
+
+    plt.figure(figsize=(12, 5))
+    plt.hist(col_diff, bins=15, alpha=0.5, density=True, label='Original')
+    plt.hist(col_2_diff, bins=15, alpha=0.5, density=True, label='Synthetic')
+    plt.title('Differentiated Original vs Synthetic time series')
+    plt.legend()
+    plt.grid(alpha=0.5)
+    plt.show()
+
+    plot_acf(col_diff, lags=12, title='ACF (Differentiated Original time series)')
+    plot_acf(col_2_diff, lags=12, title='ACF (Differentiated Synthetic time series)')
+    plt.show()
+
+
 if __name__ == '__main__':
     data = my_data()
     col_name = 'Value'
@@ -507,4 +611,6 @@ if __name__ == '__main__':
     #data.stationary = check_stationarity(data.df[col_name])
     #clustering(data.df, col_name)
     #correlation(data.df, col_name, data.stationary)
+
+    generate_synthetic_data(data)
 
