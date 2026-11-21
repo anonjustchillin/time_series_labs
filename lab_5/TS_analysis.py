@@ -6,9 +6,8 @@ import requests
 import scipy.stats as stats
 from lmfit import minimize, Parameters, report_fit
 from statsmodels.tsa.seasonal import seasonal_decompose
-import os.path
 from statsmodels.tsa.arima.model import ARIMA
-from statsmodels.tsa.stattools import kpss
+from statsmodels.tsa.stattools import kpss, acf, pacf
 from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
 from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error, mean_squared_error
 import warnings
@@ -51,6 +50,7 @@ def decompose_ts(col):
     ax[1, 0].plot(seasonal); ax[1, 0].set_title("Seasonality")
     ax[1, 1].plot(residual); ax[1, 1].set_title("Residuals")
     plt.show()
+    print(LINES)
 
     return
 
@@ -92,7 +92,7 @@ def check_stationarity(col):
 def arima_forecast(data):
     df = data.df
     col_name = data.value_col
-    col = df[col_name].copy()
+    col_orig = df[col_name].copy()
     is_stat = data.stationary
 
     def arima_params(col):
@@ -101,29 +101,36 @@ def arima_forecast(data):
         plt.show()
         return
 
+    col = col_orig.copy()
     arima_params(col)
-    choose_is_stat = 'n'
-    col_diff = col.copy()
-    # TODO automate is_stat
-    while choose_is_stat == 'n':
-        choose_is_stat = input("Is time series stationary? [y/n] ")
-        print(LINES)
-        if choose_is_stat != 'y' and choose_is_stat != 'n':
-            continue
-        elif choose_is_stat == 'y':
+    d=1
+    while not is_stat:
+        col = col.diff().fillna(0)
+        is_stat = check_stationarity(col)
+        d+=1
+        show_plot(col, col_name + f' differentiation (order={d})')
+        show_hist(col.to_list(), col_name)
+        arima_params(col)
+
+    acf_res = acf(col)
+    pacf_res = pacf(col)
+
+    q=0
+    curr_val=acf_res[1]
+    for acf_val in acf_res[2:]:
+        q+=1
+        if curr_val < acf_val:
             break
-        col_diff = col_diff.diff().fillna(0)
-        is_stat = check_stationarity(col_diff)
-        show_plot(col_diff, col_name + ' differentiation')
-        show_hist(col_diff.to_list(), col_name)
-        arima_params(col_diff)
 
-    print('ARIMA model settings')
-    #TODO automate p,d,q
-    p, d, q = int(input("p = ")), int(input("d = ")), int(input("q = "))
-    n = int(len(col) * 0.8)
+    p=0
+    curr_val = pacf_res[1]
+    for pacf_val in pacf_res[2:]:
+        p += 1
+        if curr_val < pacf_val:
+            break
 
-    col = col.asfreq('MS')
+    n = int(len(col_orig) * 0.8)
+    col = col_orig.asfreq('MS')
     train, test = col[:n], col[n:]
 
     model = ARIMA(train, order=(p,d,q))
