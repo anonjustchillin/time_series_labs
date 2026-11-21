@@ -4,10 +4,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from bs4 import BeautifulSoup
 import requests
-import scipy.stats as stats
-from lmfit import minimize, Parameters, report_fit
 from sklearn.preprocessing import PolynomialFeatures
-from statsmodels.tsa.seasonal import seasonal_decompose
 import os.path
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error, r2_score
 
@@ -319,7 +316,7 @@ def check_anomalies(df, col_name, w, k, p):
         prev_v = (prev_win[-1] - prev_win[0]) / w
         a = curr_v - prev_v
 
-        y_pred = y[i-1] + curr_v + (0.5*a)
+        y_pred = y[i-1] + curr_v + 0.5*a
         sum_diff = 0
         for j in range(i-w, i-1):
             sum_diff += abs(y[j]-y[j-1])
