@@ -1,15 +1,12 @@
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
-from bs4 import BeautifulSoup
-import requests
-import scipy.stats as stats
-from lmfit import minimize, Parameters, report_fit
 from statsmodels.tsa.seasonal import seasonal_decompose
 from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.tsa.stattools import kpss, acf, pacf
 from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
-from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error, mean_squared_error
+from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error, mean_squared_error, \
+    root_mean_squared_error, r2_score
 import warnings
 warnings.filterwarnings('ignore')
 
@@ -89,7 +86,7 @@ def check_stationarity(col):
     return is_stat
 
 
-def arima_forecast(data):
+def compare_algos(data, ep_interval: list):
     df = data.df
     col_name = data.value_col
     col_orig = df[col_name].copy()
@@ -101,15 +98,62 @@ def arima_forecast(data):
         plt.show()
         return
 
+    def kpis(x, y, title='', verbose=False):
+        if verbose: print(title)
+        mae = round(mean_absolute_error(x, y), 4)
+        mape = round(mean_absolute_percentage_error(x, y), 4)
+        rmse = round(root_mean_squared_error(x, y), 4)
+        r2 = round(r2_score(x, y), 4)
+
+        if verbose:
+            print(f'MAE: {mae}')
+            print(f'MAPE: {mape}')
+            print(f'RMSE: {rmse}')
+            print(f'R^2 score: {r2}')
+            print(LINES)
+
+        return mae, mape, rmse, r2
+
+    def arima_model(train, test, p, d, q, verbose=False):
+        model = ARIMA(train, order=(p, d, q))
+        model_fit = model.fit()
+        if verbose: print(model_fit.summary())
+
+        forecast = model_fit.forecast(len(test))
+        mae, mape, rmse, r2 = kpis(test, forecast, verbose=verbose)
+
+        return mae, mape, rmse, r2
+
+
+    def arima_forecast(model, interval):
+        forecast = model.forecast(interval)
+
+        plt.figure(figsize=(15, 6))
+        plt.plot(df[col_name], label='Original data')
+        plt.plot(forecast, color='red', label=f'Forecasted data (points={interval})')
+        plt.title(f'ARIMA forecast {col_name} (p={p}, d={d}, q={q})')
+        plt.ylabel(col_name)
+        plt.grid(True)
+        plt.legend()
+        plt.show()
+
+        return forecast
+
+    # splitting dataset
     col = col_orig.copy()
+    col_split = col_orig.asfreq('MS')
+    n = int(len(col_split) * 0.85)
+    train, test = col_split[:n], col_split[n:]
+
+    # getting p,d,q
     arima_params(col)
     d=1
     while not is_stat:
         col = col.diff().fillna(0)
+        d += 1
+        print(f'd = {d}')
         is_stat = check_stationarity(col)
-        d+=1
         show_plot(col, col_name + f' differentiation (order={d})')
-        show_hist(col.to_list(), col_name)
         arima_params(col)
 
     acf_res = acf(col)
@@ -129,36 +173,90 @@ def arima_forecast(data):
         if curr_val < pacf_val:
             break
 
-    n = int(len(col_orig) * 0.8)
-    col = col_orig.asfreq('MS')
-    train, test = col[:n], col[n:]
+    # BASIC params
+    arima_model(train, test, p, d, q, verbose=True)
+    # forecasting
+    model = ARIMA(train, order=(p,d,q)).fit()
+    arima_forecast(model, len(test))
+    for i in ep_interval:
+        interval = int(i*len(col_orig))
+        arima_forecast(model, interval)
 
-    model = ARIMA(train, order=(p,d,q))
-    model_fit = model.fit()
-    print(model_fit.summary())
 
-    forecast = model_fit.forecast(len(test))
+    # OPTIMIZED p,q params
+    def arima_optimize(p_q):
+        best_p, best_q = 0, 0
+        best_rmse = float('inf')
+        scores = {f'{p},{q}': {'mae': 0.0, 'mape': 0.0, 'rmse': 0.0, 'r2': 0.0} for p,q in p_q}
 
-    plt.figure(figsize=(15, 6))
-    plt.plot(df[col_name], label='Original data')
-    plt.plot(forecast, color='red', label='Forecasted data')
-    plt.title(f'ARIMA forecast {col_name} (p={p}, d={d}, q={q})')
-    plt.ylabel(col_name)
-    plt.grid(True)
-    plt.legend()
-    plt.show()
+        for p,q in p_q:
+            mae, mape, rmse, r2 = arima_model(train, test, p, d, q)
+            pair = f'{p},{q}'
+            #print(f'curr pair: {pair}')
+            #print(f'rmse: {rmse}\n')
+            scores[pair]['mae'] = mae
+            scores[pair]['mape'] = mape
+            scores[pair]['rmse'] = rmse
+            scores[pair]['r2'] = r2
+            if best_rmse > rmse:
+                best_rmse = rmse
+                best_p = p
+                best_q = q
 
-    print(LINES)
+        print('ARIMA parameters optimization results')
+        print(f'Optimal p: {best_p}')
+        print(f'Optimal q: {best_q}')
+        print(scores[f'{best_p},{best_q}'])
 
-    print('ARIMA model evaluation')
-    mae = mean_absolute_error(test, forecast)
-    mape = mean_absolute_percentage_error(test, forecast)
-    rmse = np.sqrt(mean_squared_error(test, forecast))
+        model = ARIMA(train, order=(best_p, d, best_q)).fit()
+        arima_forecast(model, len(test))
+        print(LINES)
+        return
 
-    print(f'MAE: {mae}')
-    print(f'MAPE: {mape}')
-    print(f'RMSE: {rmse}')
+    pq_range = range(1, 12)
+    pq_pairs = [(pq_range[i], pq_range[j]) for i in range(len(pq_range)) for j in range(len(pq_range))]
+    arima_optimize(pq_pairs)
 
-    print(LINES)
+    ## SMA/EMA
+    def sma_ema_optimize(mode: str, col, w_range):
+        best_w = 0
+        best_rmse = float('inf')
+        scores = {x: {'mae': 0.0, 'mape': 0.0, 'rmse': 0.0, 'r2': 0.0} for x in w_range}
+
+        for w in w_range:
+            if mode=='sma':
+                col_pred = col.rolling(window=w).mean().shift(1).dropna()
+            else:
+                col_pred = col.ewm(span=w, adjust=False).mean().shift(1).dropna()
+            mae, mape, rmse, r2 = kpis(col.iloc[w:] if mode=='sma' else col.iloc[1:], col_pred)
+            scores[w]['mae'] = mae
+            scores[w]['mape'] = mape
+            scores[w]['rmse'] = rmse
+            scores[w]['r2'] = r2
+            if best_rmse > rmse:
+                best_rmse = rmse
+                best_w = w
+
+        print(f'{mode.upper()} optimization results')
+        print(f'Optimal window size: {best_w}')
+        print(scores[best_w])
+
+        if mode == 'sma':
+            col_w = col.rolling(window=best_w).mean()
+        else:
+            col_w = col.ewm(span=best_w, adjust=False).mean()
+        plt.figure(figsize=(12, 8))
+        plt.plot(col, label='Original data')
+        plt.plot(col_w, label=f'{best_w}-Month {mode.upper()}', linestyle='--', color='orange' if mode == 'sma' else 'green')
+        plt.title(f'{mode.upper()} and Original data')
+        plt.grid(alpha=0.5)
+        plt.legend()
+        plt.show()
+
+        print(LINES)
+
+    w = range(3, 24)
+    sma_ema_optimize('sma', col_orig, w)
+    sma_ema_optimize('ema', col_orig, w)
 
     return

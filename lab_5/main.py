@@ -29,6 +29,7 @@ if __name__ == '__main__':
     print("CHECKING STATIONARITY")
     ts.stationary = check_stationarity(ts.df[ts.value_col])
 
-    print("ARIMA")
-    arima_forecast(ts)
+    print("ARIMA, SMA/EMA")
+    ep_intervals=[0.5, 1.0, 1.5, 2]
+    compare_algos(ts, ep_intervals)
 
