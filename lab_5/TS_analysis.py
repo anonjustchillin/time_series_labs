@@ -125,7 +125,7 @@ def compare_algos(data, ep_interval: list):
         return mae, mape, rmse, r2
 
 
-    def arima_forecast(model, interval):
+    def arima_forecast(model, interval, p, d, q):
         forecast = model.forecast(interval)
 
         plt.figure(figsize=(15, 6))
@@ -177,10 +177,10 @@ def compare_algos(data, ep_interval: list):
     arima_model(train, test, p, d, q, verbose=True)
     # forecasting
     model = ARIMA(train, order=(p,d,q)).fit()
-    arima_forecast(model, len(test))
+    arima_forecast(model, len(test), p, d, q)
     for i in ep_interval:
         interval = int(i*len(col_orig))
-        arima_forecast(model, interval)
+        arima_forecast(model, interval, p, d, q)
 
 
     # OPTIMIZED p,q params
@@ -209,7 +209,7 @@ def compare_algos(data, ep_interval: list):
         print(scores[f'{best_p},{best_q}'])
 
         model = ARIMA(train, order=(best_p, d, best_q)).fit()
-        arima_forecast(model, len(test))
+        arima_forecast(model, len(test), best_p, d, best_q)
         print(LINES)
         return
 
@@ -219,8 +219,10 @@ def compare_algos(data, ep_interval: list):
 
     ## SMA/EMA
     def sma_ema_optimize(mode: str, col, w_range):
-        best_w = 0
+        best_w = w_range[0]
         best_rmse = float('inf')
+        worst_w = w_range[0]
+        worst_rmse = 0
         scores = {x: {'mae': 0.0, 'mape': 0.0, 'rmse': 0.0, 'r2': 0.0} for x in w_range}
 
         for w in w_range:
@@ -236,6 +238,9 @@ def compare_algos(data, ep_interval: list):
             if best_rmse > rmse:
                 best_rmse = rmse
                 best_w = w
+            if worst_rmse < rmse:
+                worst_rmse = rmse
+                worst_w = w
 
         print(f'{mode.upper()} optimization results')
         print(f'Optimal window size: {best_w}')
@@ -248,6 +253,21 @@ def compare_algos(data, ep_interval: list):
         plt.figure(figsize=(12, 8))
         plt.plot(col, label='Original data')
         plt.plot(col_w, label=f'{best_w}-Month {mode.upper()}', linestyle='--', color='orange' if mode == 'sma' else 'green')
+        plt.title(f'{mode.upper()} and Original data')
+        plt.grid(alpha=0.5)
+        plt.legend()
+        plt.show()
+
+        print(f'Window size with the highest RMSE: {worst_w}')
+        print(scores[worst_w])
+
+        if mode == 'sma':
+            col_w = col.rolling(window=worst_w).mean()
+        else:
+            col_w = col.ewm(span=worst_w, adjust=False).mean()
+        plt.figure(figsize=(12, 8))
+        plt.plot(col, label='Original data')
+        plt.plot(col_w, label=f'{worst_w}-Month {mode.upper()}', linestyle='--', color='orange' if mode == 'sma' else 'green')
         plt.title(f'{mode.upper()} and Original data')
         plt.grid(alpha=0.5)
         plt.legend()
