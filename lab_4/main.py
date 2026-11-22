@@ -56,7 +56,7 @@ if __name__ == '__main__':
 
     print('TIME SERIES DECOMPOSITION')
     if mode == 1:
-        period, sma_w, ema_w = 1, 6, 6
+        period, sma_w, ema_w = None, 6, 6
     else:
         period, sma_w, ema_w = 4, 3, 3
     decompose_ts(ts.df[ts.value_col], period, sma_w, ema_w, is_norm)
