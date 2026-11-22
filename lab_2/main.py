@@ -325,7 +325,7 @@ def check_anomalies(df, col_name, w, k, p):
         LTI = sum_diff / w
         if LTI == 0: LTI = 0.001
 
-        threshold = y[i-1]*p + (k*LTI*(1+abs(a)))
+        threshold = y[i-1]*p + k*LTI*(1+abs(a))
         residual = abs(y[i]-y_pred)
         if residual > threshold:
             anomalies[i] = True

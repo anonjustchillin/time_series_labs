@@ -424,7 +424,3 @@ def generate_synthetic_data(data, period=1):
         plt.legend()
         plt.grid(alpha=0.5)
         plt.show()
-
-        plot_acf(col_diff, title='ACF (Differentiated Original time series)')
-        plot_acf(col_2_diff, title='ACF (Differentiated Synthetic time series)')
-        plt.show()

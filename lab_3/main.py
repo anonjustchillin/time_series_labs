@@ -4,12 +4,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from bs4 import BeautifulSoup
 import requests
-import scipy.stats as stats
-from lmfit import minimize, Parameters, report_fit
-from sklearn.preprocessing import PolynomialFeatures
-from statsmodels.tsa.seasonal import seasonal_decompose
 import os.path
-from sklearn.metrics import mean_absolute_error, root_mean_squared_error, r2_score
 from AlphaBetaGamma import AlphaBetaGammaFilter, Sample
 
 random.seed(15)
@@ -193,7 +188,7 @@ def show_hist(col, col_name):
     return
 
 
-def smoothing(df, col_name, alpha, beta, vel, gamma=0.0, acc=0.0):
+def smoothing(df, col_name, alpha, beta, vel, gamma=0.0, acc=0.0, adapt=True):
     X = np.arange(0, len(df))
     Y = df[col_name].to_list()
 
@@ -222,7 +217,8 @@ def smoothing(df, col_name, alpha, beta, vel, gamma=0.0, acc=0.0):
                                   beta=beta,
                                   gamma=gamma,
                                   velocity=vel,
-                                  acceleration=acc) # results change with beta
+                                  acceleration=acc,
+                                  adapt=adapt) # results change with beta
     for sample in samples[1:]:
         filter.add_sample(sample)
 
@@ -240,8 +236,9 @@ def smoothing(df, col_name, alpha, beta, vel, gamma=0.0, acc=0.0):
     comp_df = pd.DataFrame({"y_real": Y, "y_pred": y_pred}, index=X)
     print(comp_df.head())
     print(comp_df.tail())
-    plot_smooth(X, Y, y_pred, f'Smoothing by Alpha-Beta-Gamma Filter\n(alpha={alpha}, beta={beta}, gamma={gamma}, velocity={vel}, acceleration={acc})')
+    plot_smooth(X, Y, y_pred, f'Smoothing by Alpha-Beta-Gamma Filter\n(alpha={round(filter.alpha, 4)}, beta={round(filter.beta, 4)}, gamma={round(filter.gamma, 4)}, velocity={round(filter.last_velocity, 4)}, acceleration={round(filter.last_acceleration, 4)})')
 
+    print(LINES)
     return
 
 
@@ -263,7 +260,18 @@ if __name__ == '__main__':
     show_plot(data.df[col_name], col_name)
     #show_hist(data.df[col_name], col_name)
 
+    print('No param adaptation')
+    smoothing(data.df, col_name, 0.1, 0.1, 1.0, adapt=False)
+    print('With param adaptation')
     smoothing(data.df, col_name, 0.1, 0.1, 1.0)
+    print('No param adaptation')
+    smoothing(data.df, col_name, 0.1, 0.1, 1.0, 0.1, 1.0, adapt=False)
+    print('With param adaptation')
+    smoothing(data.df, col_name, 0.1, 0.1, 1.0, 0.1)
+    print('No param adaptation')
+    smoothing(data.df, col_name, 0.9, 0.9, 1.0, 0.9, 1.0, adapt=False)
+    print('With param adaptation')
+    smoothing(data.df, col_name, 0.9, 0.9, 1.0, 0.9, 1.0)
 
 
 
