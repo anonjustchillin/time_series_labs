@@ -23,6 +23,9 @@ if __name__ == '__main__':
     show_plot(ts.df[ts.value_col], ts.value_col)
     show_hist(ts.df[ts.value_col], ts.value_col)
 
+    print('TIME SERIES DECOMPOSITION')
+    decompose_ts(ts.df[ts.value_col])
+
     print("CHECKING STATIONARITY")
     ts.stationary = check_stationarity(ts.df[ts.value_col])
 

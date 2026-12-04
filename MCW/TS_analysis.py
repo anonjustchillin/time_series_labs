@@ -2,6 +2,7 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import statsmodels.api as sm
+from statsmodels.tsa.seasonal import seasonal_decompose
 from statsmodels.tsa.stattools import kpss, acf, pacf
 from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
 from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error, mean_squared_error, \
@@ -29,6 +30,25 @@ def show_hist(col, col_name):
     plt.grid(True)
     plt.title(f'Histogram of {col_name}')
     plt.show()
+    return
+
+
+def decompose_ts(col):
+    decomp = seasonal_decompose(col, model='additive')
+    trend = decomp.trend
+    seasonal = decomp.seasonal
+    residual = decomp.resid
+
+    fig, ax = plt.subplots(2, 2)
+    fig.set_figheight(8)
+    fig.set_figwidth(14)
+    ax[0, 0].plot(col); ax[0, 0].set_title("Original data")
+    ax[0, 1].plot(trend); ax[0, 1].set_title("Trend")
+    ax[1, 0].plot(seasonal); ax[1, 0].set_title("Seasonality")
+    ax[1, 1].plot(residual); ax[1, 1].set_title("Residuals")
+    plt.show()
+    print(LINES)
+
     return
 
 
