@@ -122,6 +122,8 @@ def sarima_analysis(data, ep_interval: list):
         if D==0: D = d
         if Q==0: Q = q
 
+        #print(f'p={p},d={d},q={q},S={S}')
+
         model = sm.tsa.statespace.SARIMAX(
             train,
             order=(p, d, q),
@@ -131,23 +133,27 @@ def sarima_analysis(data, ep_interval: list):
         )
 
         model_fit = model.fit(disp=False)
-        forecast = model_fit.forecast(len(test))
+        forecast = sarima_forecast(len(test), p, d, q, S)
         if verbose:
             print(model_fit.summary())
-            model_fit.plot_diagnostics()
+            model_fit.plot_diagnostics(figsize=(18, 6))
+            plt.tight_layout()
+            plt.show()
 
         mae, mape, rmse, r2 = kpis(test, forecast, verbose=verbose)
 
-        return model
+        return mae, mape, rmse, r2
 
 
-    def sarima_forecast(model, interval,
-                        p, d, q,
-                        S, P=0, D=0, Q=0,
+    def sarima_forecast(interval,
+                        p, d, q, S,
+                        P=0, D=0, Q=0,
                         verbose=False):
         if P==0: P = p
         if D==0: D = d
         if Q==0: Q = q
+
+        #print(f'p={p},d={d},q={q},S={S}')
 
         model = sm.tsa.statespace.SARIMAX(
             train,
@@ -169,6 +175,40 @@ def sarima_analysis(data, ep_interval: list):
         plt.show()
 
         return forecast
+
+    def sarima_optimize(S_range, p, d, q,
+                        P=0, D=0, Q=0):
+        if P==0: P = p
+        if D==0: D = d
+        if Q==0: Q = q
+
+        best_S = 0
+        best_rmse = float('inf')
+        scores = {f'{S}': {'mae': 0.0, 'mape': 0.0, 'rmse': 0.0, 'r2': 0.0} for S in S_range}
+
+        for S in S_range:
+            mae, mape, rmse, r2 = sarima_model(train, test,
+                                                p, d, q,
+                                               S, P, D, Q, True)
+            val = f'{S}'
+            scores[val]['mae'] = mae
+            scores[val]['mape'] = mape
+            scores[val]['rmse'] = rmse
+            scores[val]['r2'] = r2
+            if best_rmse > rmse:
+                best_rmse = rmse
+                best_S = S
+
+        print('SARIMA S parameter optimization results')
+        print(f'Optimal S: {best_S}')
+        print(scores[f'{best_S}'])
+
+        # forecasting
+        for i in ep_interval:
+            interval = int(i * len(col_orig))
+            sarima_forecast(interval, p, d, q, best_S)
+        print(LINES)
+        return
 
     # splitting dataset
     col = col_orig.copy()
@@ -203,12 +243,7 @@ def sarima_analysis(data, ep_interval: list):
         if curr_val < pacf_val:
             break
 
-    S=12
-    model = sarima_model(train, test,
-                         p, d, q, S, verbose=True)
-    # forecasting
-    for i in ep_interval:
-        interval = int(i*len(col_orig))
-        sarima_forecast(model, interval, p, d, q, S)
+    S_range = range(3, 13, 3)
+    sarima_optimize(S_range, p, d, q)
 
     return
