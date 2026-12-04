@@ -354,7 +354,7 @@ def generate_synthetic_data(data, period=1):
             'Original_ts': [col.mean(), col.std(), col.median(),
                             col_diff.mean(), col_diff.std(), col_diff.autocorr(1)],
             'Synthetic_ts': [col_2.mean(), col_2.std(), col_2.median(),
-                             col_2_diff.mean(), col_2_diff.std(),col_2_diff.autocorr()]
+                             col_2_diff.mean(), col_2_diff.std(),col_2_diff.autocorr(1)]
         }, index=['Mean', 'Std', 'Median', 'Mean_diff', 'Std_diff', 'Autocorr'])
 
         col = col_diff
