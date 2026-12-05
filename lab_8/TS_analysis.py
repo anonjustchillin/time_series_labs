@@ -6,8 +6,7 @@ from sklearn.preprocessing import PolynomialFeatures, MinMaxScaler
 from statsmodels.tsa.stattools import kpss
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error, r2_score
 from keras.models import Sequential
-from keras.layers import LSTM
-from keras.layers import Dense
+from keras.layers import Input, LSTM, Dense
 import warnings
 warnings.filterwarnings('ignore')
 
@@ -23,7 +22,7 @@ def show_plots(df):
         plt.plot(col, label=col_name)
     plt.title('Sales in each region')
     plt.xlabel('Date')
-    plt.ylabel('USD')
+    plt.ylabel('Sales, USD')
     plt.xticks(rotation=30, ha='right')
     plt.grid(alpha=0.5)
     plt.legend()
@@ -142,36 +141,59 @@ def check_stationarity(col, col_name):
 
 #TODO forecast
 def ts_forecast(df, col_name):
-    def prep_sample(x, n_steps, n_features):
-        x = np.array(x)
-        x = np.reshape(x, (1, n_steps, n_features))
-        return x
+    def plot_res(data, y_pred, split):
+        valid = data.iloc[split:].copy()
+        valid['Predictions'] = y_pred
 
-    def split_sequence(sequence, n_steps):
+        plt.figure(figsize=(12, 8))
+        plt.axvline(x=data.index[split], color='red', linestyle='--')
+        plt.plot(data, color='blue', label='Real data')
+        plt.plot(valid[['Predictions']], color='orange', label='Predicted data')
+        plt.title(f'Predictions vs Real data from {col_name}')
+        plt.legend(loc='upper left')
+        plt.xlabel('Date')
+        plt.ylabel('Sales, USD')
+        plt.grid(alpha=0.5)
+        plt.show()
+
+    def prep_data(values, n_steps=1):
         X, y = list(), list()
-        for i in range(len(sequence)):
-            end_ix = i + n_steps
-            if end_ix > len(sequence) - 1:
-                break
-            seq_x, seq_y = sequence[i:end_ix], sequence[end_ix]
-            X.append(seq_x)
-            y.append(seq_y)
+        for i in range(n_steps, len(values)):
+            X.append(values[i-n_steps:i,0])
+            y.append(values[i,0])
         return np.array(X), np.array(y)
 
-    n_features = 1
+    data = df[[col_name]]
+    values = data.values
+
+    split_point = int(len(values) * 0.8)
     n_steps = 3
-    # X,y = np.array(df[col_name]), np.array(df.index)
-    X,y = split_sequence(df[col_name].to_list(), n_steps)
-    X = X.reshape((X.shape[0], X.shape[1], n_features)) # from [samples, timesteps] into [samples, timesteps, features]
+    n_features = 1
+    X_train, X_test = values[:split_point], values[split_point - n_steps:]
 
-    model = Sequential()
-    model.add(LSTM(50, activation='relu', input_shape=(n_steps, n_features)))
-    model.add(Dense(1))
+    scaler = MinMaxScaler(feature_range=(0,1))
+    scaled_X_train = scaler.fit_transform(X_train)
+    scaled_X_test = scaler.transform(X_test)
+
+    x_train, y_train = prep_data(scaled_X_train, n_steps)
+    x_train = x_train.reshape(x_train.shape[0], x_train.shape[1], 1)
+
+    x_test, _ = prep_data(scaled_X_test, n_steps)
+    x_test = x_test.reshape(x_test.shape[0], x_test.shape[1], 1)
+    y_test = values[split_point:, :]
+
+    model = Sequential([
+        Input(shape=(n_steps, n_features)),
+        LSTM(16, activation='relu'),
+        Dense(1)
+    ])
     model.compile(loss='mean_squared_error', optimizer='adam')
-    model.fit(X, y, epochs=100, verbose=0)
+    model.fit(x_train, y_train, epochs=100, verbose=False)
 
-    X_pred = [10000, 20000, 20000]
-    y_pred = model.predict(prep_sample(X_pred, n_steps, n_features), verbose=0)
-    print(y_pred)
+    y_pred = model.predict(x_test, verbose=False)
+    y_pred = scaler.inverse_transform(y_pred)
+    rmse = round(root_mean_squared_error(y_test, y_pred), 4)
+    print(f'RMSE = {rmse}')
+    plot_res(data, y_pred, split_point)
 
     return

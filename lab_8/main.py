@@ -42,7 +42,7 @@ if __name__ == '__main__':
     print(ts.stationary)
 
     print(LINES)
-    print("FORECASTING")
+    print("FORECASTING with LS")
     for col_name in ts.df.columns:
         print(col_name)
         ts_forecast(ts.df, col_name)
