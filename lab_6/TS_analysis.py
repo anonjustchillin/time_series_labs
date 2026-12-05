@@ -15,14 +15,14 @@ np.random.seed(42)
 
 LINES = '-----------------'
 
-def show_plots(df):
+def show_plots(df, title):
     plt.figure(figsize=(15, 6))
     for col_name in df.columns:
         col = df[col_name]
         plt.plot(col, label=col_name)
-    plt.title('Sales in each region')
+    plt.title(title)
     plt.xlabel('Date')
-    plt.ylabel('Sales, USD')
+    plt.ylabel('Value')
     plt.xticks(rotation=30, ha='right')
     plt.grid(alpha=0.5)
     plt.legend()
@@ -32,14 +32,14 @@ def show_plots(df):
     plt.figure(figsize=(15, 6))
     sns.kdeplot(data=df, multiple="stack")
     plt.grid(alpha=0.5)
-    plt.title(f'KDE plot of Sales dataset')
+    plt.title(f'KDE plot')
     plt.show()
 
     # cumulative distribution
     plt.figure(figsize=(15, 6))
     sns.kdeplot(data=df, cumulative=True, common_norm=False, common_grid=True)
     plt.grid(alpha=0.5)
-    plt.title(f'Cumulative distribution of Sales dataset')
+    plt.title(f'Cumulative distribution')
     plt.show()
     return
 
@@ -56,8 +56,8 @@ def show_m_y_heatmap(df, col_name):
 
     sns.heatmap(heatmap_data, cmap="YlGnBu")
     plt.title('Seasonal heatmap (Year/Month)')
-    plt.xlabel('Year')
-    plt.ylabel('Month')
+    plt.xlabel('Month')
+    plt.ylabel('Year')
     plt.show()
     return
 

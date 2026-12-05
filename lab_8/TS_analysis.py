@@ -46,6 +46,7 @@ def show_plots(df):
 
 
 def show_m_y_heatmap(df):
+    df = df.copy()
     df.index = range(1,13)
     df = df.T
     sns.heatmap(df, cmap="YlGnBu")
@@ -56,11 +57,11 @@ def show_m_y_heatmap(df):
 
 
 def polynomials(ts):
-    def plot_reg(x, y_real, y_pred, ax):
+    def plot_reg(x, y_real, y_pred, order, ax):
         ax.scatter(x, y_real, color='blue')
         ax.plot(x, y_pred, color='red')
         ax.grid(alpha=0.5)
-        ax.set_title(f'Sales in {col_name}')
+        ax.set_title(f'Sales in {col_name} (order={order})')
         ax.set_xlabel('Date')
         ax.set_ylabel('Sales, USD')
         return ax
@@ -87,7 +88,7 @@ def polynomials(ts):
         y_pred_lsm = np.dot(test_x_lsm, w[0])
 
         if do_plot:
-            ax = plot_reg(X, y, np.concatenate((Y_pred_lsm, y_pred_lsm)), ax)
+            ax = plot_reg(X, y, np.concatenate((Y_pred_lsm, y_pred_lsm)), order, ax)
             return ax
 
         mae = round(mean_absolute_error(test_y, y_pred_lsm), 4)
@@ -115,7 +116,6 @@ def polynomials(ts):
         print('LSM optimization results')
         print(f'Polynomial order: {curr_order}')
         print(orders[curr_order])
-        title = f'Polynomial LSM for {col_name} (order={curr_order})'
         lsm(df, col_name, curr_order, do_plot=True, ax=ax)
         print(LINES)
         return curr_order, ax
@@ -132,7 +132,7 @@ def polynomials(ts):
         unused_ax.set_visible(False)
     print('All polynomial orders')
     print(ts.best_pol_order)
-    plt.suptitle(f'Polynomial LSM (order={ts.best_pol_order})\n', fontsize=14, fontweight='bold')
+    plt.suptitle(f'Polynomial LSM\n', fontsize=14, fontweight='bold')
     plt.tight_layout()
     plt.show()
 
@@ -199,7 +199,7 @@ def ts_forecast(ts):
         y_test = values[split_point:]
         test_index = df[[col_name]].index[split_point:]
 
-        print("Holt’s Linear Trend Method")
+        print(f"Holt's Linear Trend Method ({col_name})")
         hw_model = Holt(X_train, initialization_method='estimated').fit()
         hw_pred = hw_model.forecast(steps=len(y_test))
         kpis(y_test, hw_pred, verbose=True)
@@ -220,7 +220,7 @@ def ts_forecast(ts):
                 y.append(values[i, 0])
             return np.array(X), np.array(y)
 
-        print('LSTM')
+        print(f'LSTM ({col_name})')
         data = df[[col_name]].copy()
         data.index = pd.to_datetime(data.index)
         values = data.values

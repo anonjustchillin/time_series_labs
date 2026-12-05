@@ -16,7 +16,7 @@ if __name__ == '__main__':
     ts.view_df()
     ts.show_stats()
     ts.show_col_stats()
-    show_plots(ts.df)
+    show_plots(ts.df, ts.title)
     show_m_y_heatmap(ts.df, col_name)
 
     print(LINES)
