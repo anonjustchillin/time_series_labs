@@ -13,11 +13,11 @@ np.random.seed(42)
 LINES = '-----------------'
 
 
-def show_plot(df):
+def show_plots(df):
     plt.figure(figsize=(15, 6))
     for col_name in df.columns:
         col = df[col_name]
-        plt.plot(col, label=f'Sales in {col_name}')
+        plt.plot(col, label=col_name)
     plt.title('Sales in each region')
     plt.xlabel('Date')
     plt.ylabel('USD')
@@ -25,18 +25,23 @@ def show_plot(df):
     plt.grid(alpha=0.5)
     plt.legend()
     plt.show()
-    return
 
-def show_hist(col, col_name):
-    col = MinMaxScaler().fit_transform(np.array(col).reshape(-1, 1))
-    plt.hist(col, density=True, edgecolor='black')
+    # kde
+    plt.figure(figsize=(15, 6))
+    sns.kdeplot(data=df, multiple="stack")
     plt.grid(alpha=0.5)
-    plt.title(f'Histogram of {col_name}')
+    plt.title(f'KDE plot of Sales dataset')
+    plt.show()
+
+    # cumulative distribution
+    plt.figure(figsize=(15, 6))
+    sns.kdeplot(data=df,cumulative=True, common_norm=False, common_grid=True)
+    plt.grid(alpha=0.5)
+    plt.title(f'Cumulative distribution of Sales dataset')
     plt.show()
     return
 
 
-#TODO check this
 def show_m_y_heatmap(df):
     df.index = range(1,13)
     df = df.T
@@ -45,6 +50,7 @@ def show_m_y_heatmap(df):
     plt.xlabel('Month')
     plt.show()
     return
+
 
 def lsm_optimization(df, col_name):
     def lsm(df, col_name, order=2, interval=0.5):
@@ -132,4 +138,5 @@ def check_stationarity(col, col_name):
 
 #TODO forecast
 def ts_forecast(df, col_name):
+
     return

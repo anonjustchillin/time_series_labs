@@ -20,10 +20,7 @@ if __name__ == '__main__':
     ts.view_df()
     ts.show_stats()
     ts.show_col_stats()
-    show_plot(ts.df)
-    for col_name in ts.df.columns:
-        title = 'Sales in '+col_name
-        show_hist(ts.df[col_name], title)
+    show_plots(ts.df)
     show_m_y_heatmap(ts.df)
 
     print(LINES)
@@ -46,5 +43,5 @@ if __name__ == '__main__':
 
     print(LINES)
     print("FORECASTING")
-    #ts_forecast(ts.df)
+    ts_forecast(ts.df)
 
