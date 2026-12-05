@@ -25,14 +25,8 @@ if __name__ == '__main__':
 
     print(LINES)
     print('FINDING THE BEST POLYNOMIAL ORDER WITH LSM')
-    for col_name in ts.df.columns:
-        print(col_name)
-        curr_order = lsm_optimization(ts.df, col_name)
-        ts.add_best_pol_order(curr_order, col_name)
-    print('All polynomial orders')
-    print(ts.best_pol_order)
+    polynomials(ts)
 
-    print(LINES)
     print("CHECKING STATIONARITY")
     for col_name in ts.df.columns:
         print(col_name)
@@ -43,7 +37,5 @@ if __name__ == '__main__':
 
     print(LINES)
     print("FORECASTING with LS")
-    for col_name in ts.df.columns:
-        print(col_name)
-        ts_forecast(ts.df, col_name)
+    ts_forecast(ts)
 

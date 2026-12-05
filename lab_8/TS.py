@@ -61,3 +61,4 @@ class TS:
     def add_best_pol_order(self, curr_order: int, col_name: str):
         self.best_pol_order[col_name] = curr_order
         return
+

@@ -6,11 +6,8 @@ from statsmodels.tsa.seasonal import seasonal_decompose
 from statsmodels.tsa.stattools import kpss
 from statsmodels.tsa.api import SimpleExpSmoothing, Holt
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
-from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error, mean_squared_error, \
-    root_mean_squared_error, r2_score
+from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error, root_mean_squared_error, r2_score
 import warnings
-
-from lab_2.main import ep_interval
 
 warnings.filterwarnings('ignore')
 
@@ -118,7 +115,6 @@ def check_stationarity(col):
     return is_stat
 
 
-#TODO exp smoothie
 def exponential_smoothing(df, col_name):
     def kpis(x, y, verbose=False):
         mae = round(mean_absolute_error(x, y), 4)
