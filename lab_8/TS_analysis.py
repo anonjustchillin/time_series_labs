@@ -5,6 +5,9 @@ import seaborn as sns
 from sklearn.preprocessing import PolynomialFeatures, MinMaxScaler
 from statsmodels.tsa.stattools import kpss
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error, r2_score
+from keras.models import Sequential
+from keras.layers import LSTM
+from keras.layers import Dense
 import warnings
 warnings.filterwarnings('ignore')
 
@@ -53,7 +56,7 @@ def show_m_y_heatmap(df):
 
 
 def lsm_optimization(df, col_name):
-    def lsm(df, col_name, order=2, interval=0.5):
+    def lsm(df, col_name, order=2):
         X = np.arange(0, len(df))
         y = df[col_name].values
 
@@ -99,6 +102,7 @@ def lsm_optimization(df, col_name):
     print('LSM optimization results')
     print(f'Polynomial order: {curr_order}')
     print(orders[curr_order])
+    title = f'Polynomial LSM for {col_name} (order={curr_order})'
     print(LINES)
     return curr_order
 
@@ -138,5 +142,36 @@ def check_stationarity(col, col_name):
 
 #TODO forecast
 def ts_forecast(df, col_name):
+    def prep_sample(x, n_steps, n_features):
+        x = np.array(x)
+        x = np.reshape(x, (1, n_steps, n_features))
+        return x
+
+    def split_sequence(sequence, n_steps):
+        X, y = list(), list()
+        for i in range(len(sequence)):
+            end_ix = i + n_steps
+            if end_ix > len(sequence) - 1:
+                break
+            seq_x, seq_y = sequence[i:end_ix], sequence[end_ix]
+            X.append(seq_x)
+            y.append(seq_y)
+        return np.array(X), np.array(y)
+
+    n_features = 1
+    n_steps = 3
+    # X,y = np.array(df[col_name]), np.array(df.index)
+    X,y = split_sequence(df[col_name].to_list(), n_steps)
+    X = X.reshape((X.shape[0], X.shape[1], n_features)) # from [samples, timesteps] into [samples, timesteps, features]
+
+    model = Sequential()
+    model.add(LSTM(50, activation='relu', input_shape=(n_steps, n_features)))
+    model.add(Dense(1))
+    model.compile(loss='mean_squared_error', optimizer='adam')
+    model.fit(X, y, epochs=100, verbose=0)
+
+    X_pred = [10000, 20000, 20000]
+    y_pred = model.predict(prep_sample(X_pred, n_steps, n_features), verbose=0)
+    print(y_pred)
 
     return

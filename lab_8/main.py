@@ -16,12 +16,12 @@ if __name__ == '__main__':
 
     ts = TS(df, TITLE)
     print(LINES)
-    print('STATISTICS AND PLOTS')
-    ts.view_df()
-    ts.show_stats()
-    ts.show_col_stats()
-    show_plots(ts.df)
-    show_m_y_heatmap(ts.df)
+    #print('STATISTICS AND PLOTS')
+    #ts.view_df()
+    #ts.show_stats()
+    #ts.show_col_stats()
+    #show_plots(ts.df)
+    #show_m_y_heatmap(ts.df)
 
     print(LINES)
     print('FINDING THE BEST POLYNOMIAL ORDER WITH LSM')
@@ -43,5 +43,7 @@ if __name__ == '__main__':
 
     print(LINES)
     print("FORECASTING")
-    ts_forecast(ts.df)
+    for col_name in ts.df.columns:
+        print(col_name)
+        ts_forecast(ts.df, col_name)
 
