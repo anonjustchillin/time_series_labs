@@ -23,13 +23,11 @@ if __name__ == '__main__':
     print('TIME SERIES DECOMPOSITION')
     decompose_ts(ts.df[col_name])
 
-    print(LINES)
     print("CHECKING STATIONARITY")
     ts.stationary = check_stationarity(ts.df[col_name])
 
-    print(LINES)
     print("EXPONENTIAL SMOOTHING")
-    exponential_smoothing()
+    exponential_smoothing(ts.df, col_name)
 
 
 
